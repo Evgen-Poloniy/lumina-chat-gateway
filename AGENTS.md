@@ -29,4 +29,4 @@ at once:
 
 ## Requirements
 
-Golang clear architecture, semantic code by Go rules.
+Golang clear architecture, semantic code by Go rules, english description.

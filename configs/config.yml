@@ -1,0 +1,15 @@
+server:
+  host: "localhost"
+  port: 8080
+  max_header_bytes: 1048576
+  read_timeout: 4s
+  read_header_timeout: 2s
+  write_timeout: 10s
+  idle_timeout: 60s
+  time_for_graceful_shutdown: 10s
+  tls_cert_file: "certs/cert.pem"
+  tls_key_file: "certs/key.pem"
+
+logger:
+  level: "info"
+  format: "json"

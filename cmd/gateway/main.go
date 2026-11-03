@@ -1,0 +1,68 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os/signal"
+	"syscall"
+
+	"github.com/sirupsen/logrus"
+
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/logs"
+	http_server "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/server/http"
+	http_router "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/common"
+	v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/v1"
+)
+
+func main() {
+	cfg, err := config.LoadConfig(config.DefaultConfigPath)
+	if err != nil {
+		logrus.Fatalf("error when loading config: %v", err)
+	}
+
+	logs.SetupLogger(
+		logs.WithFormat(cfg.Logger.Format),
+		logs.WithLevel(cfg.Logger.Level),
+	)
+
+	router := http_router.NewRouter(
+		common.NewHandler(),
+		v1.NewHandler(),
+	)
+
+	server := http_server.NewServer(
+		router,
+		http_server.WithHost(cfg.Server.Host),
+		http_server.WithPort(cfg.Server.Port),
+		http_server.WithReadTimeout(cfg.Server.ReadTimeout),
+		http_server.WithReadHeaderTimeout(cfg.Server.ReadHeaderTimeout),
+		http_server.WithWriteTimeout(cfg.Server.WriteTimeout),
+		http_server.WithIdleTimeout(cfg.Server.IdleTimeout),
+		http_server.WithMaxHeaderBytes(cfg.Server.MaxHeaderBytes),
+		http_server.WithTLS(cfg.Server.TLSCertFile, cfg.Server.TLSKeyFile),
+	)
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		logrus.Infof("server is running on %s:%d", cfg.Server.Host, cfg.Server.Port)
+		if err := server.Start(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logrus.Fatalf("server error: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+
+	// Graceful shutdown.
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		cfg.Server.TimeForGracefulShutdown,
+	)
+	defer cancel()
+
+	logrus.Info("http server stopped")
+}

@@ -1,0 +1,25 @@
+// Package http provides the root router of the HTTP transport layer.
+package http
+
+import (
+	"github.com/gin-gonic/gin"
+)
+
+// Routes is implemented by handlers that register their routes on a router.
+type Routes interface {
+	RegisterRoutes(router gin.IRouter)
+}
+
+// NewRouter creates the root router with the given handlers registered.
+// Handlers may own both versioned and non-versioned routes.
+func NewRouter(handlers ...Routes) *gin.Engine {
+	router := gin.New()
+	router.Use(gin.Recovery())
+	gin.SetMode(gin.ReleaseMode)
+
+	for _, handler := range handlers {
+		handler.RegisterRoutes(router)
+	}
+
+	return router
+}
