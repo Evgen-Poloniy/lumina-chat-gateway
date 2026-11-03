@@ -16,7 +16,7 @@ type Routes interface {
 // Handlers may own both versioned and non-versioned routes.
 func NewRouter(handlers ...Routes) *gin.Engine {
 	router := gin.New()
-	router.Use(middleware.Logging(), gin.Recovery())
+	router.Use(middleware.Logging(), gin.Recovery(), middleware.SecureHeaders())
 	gin.SetMode(gin.ReleaseMode)
 
 	for _, handler := range handlers {
