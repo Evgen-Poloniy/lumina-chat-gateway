@@ -3,6 +3,8 @@ package http
 
 import (
 	"github.com/gin-gonic/gin"
+
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 )
 
 // Routes is implemented by handlers that register their routes on a router.
@@ -14,7 +16,7 @@ type Routes interface {
 // Handlers may own both versioned and non-versioned routes.
 func NewRouter(handlers ...Routes) *gin.Engine {
 	router := gin.New()
-	router.Use(gin.Recovery())
+	router.Use(middleware.Logging(), gin.Recovery())
 	gin.SetMode(gin.ReleaseMode)
 
 	for _, handler := range handlers {
