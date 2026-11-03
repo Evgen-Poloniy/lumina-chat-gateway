@@ -37,10 +37,20 @@ type AuthConfig struct {
 	ApiKey string `env:"API_KEY" env-required:"true"`
 }
 
+// CORSConfig represents the cross-origin resource sharing policy.
+type CORSConfig struct {
+	AllowedOrigin    string        `yaml:"allowed_origin"`
+	AllowedMethods   []string      `yaml:"allowed_methods"`
+	AllowedHeaders   []string      `yaml:"allowed_headers"`
+	AllowCredentials bool          `yaml:"allow_credentials"`
+	MaxAge           time.Duration `yaml:"max_age"`
+}
+
 // Config represents dataclass with all configs.
 type Config struct {
 	Server ServerConfig `yaml:"server"`
 	Logger LoggerConfig `yaml:"logger"`
+	CORS   CORSConfig   `yaml:"cors"`
 	Auth   AuthConfig   `yaml:"auth"`
 }
 

@@ -13,3 +13,23 @@ server:
 logger:
   level: "info"
   format: "json"
+
+cors:
+  allowed_origin: http://localhost:8080
+  allow_credentials: true
+  allowed_headers:
+    - Content-Type
+    - Content-Length
+    - Authorization
+    - X-API-Key
+    - Accept
+    - Origin
+    - User-Agent
+  allowed_methods:
+    - GET
+    - POST
+    - PUT
+    - PATCH
+    - DELETE
+    - OPTIONS
+  max_age: 12h

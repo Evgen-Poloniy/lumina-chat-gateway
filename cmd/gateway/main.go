@@ -30,7 +30,7 @@ func main() {
 
 	router := http_router.NewRouter(
 		common.NewHandler(),
-		v1.NewHandler(),
+		v1.NewHandler(&cfg.CORS),
 	)
 
 	server := http_server.NewServer(
