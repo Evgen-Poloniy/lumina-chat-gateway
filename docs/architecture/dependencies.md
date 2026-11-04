@@ -6,6 +6,7 @@
 - **Cache**: Redis (official go-redis client).
 - **Message Queue**: Apache Kafka (confluent-kafka-go).
 - **Configuration**: cleanenv (reading from env vars + YAML).
+- **Migration**: migrate.
 - **Logging**: logrus.
 - **Testing**:
   - **Mocks**: uber-go/mock.

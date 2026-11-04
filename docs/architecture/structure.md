@@ -36,6 +36,7 @@ lumina-chat-gateway/
 ├── pkg/                            # reusable packages (if needed)
 ├── docs/                           # documentation for agents
 │   └── api/                        # Swagger documentation
+├── migrations                      # Database migrations  
 ├── go.mod
 └── go.sum
 ```
