@@ -14,6 +14,15 @@ logger:
   level: "info"
   format: "json"
 
+llm:
+  chat_name_max_length: 30
+
+postgres:
+  max_open_conns: 25
+  max_idle_conns: 25
+  conn_max_lifetime: 5m
+  conn_max_idle_lifetime: 2m
+
 cors:
   allowed_origin: http://localhost:8080
   allow_credentials: true

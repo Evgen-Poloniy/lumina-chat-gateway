@@ -15,12 +15,13 @@ const (
 	jsonFormat = "json"
 )
 
-// Logger options
+// Options holds logger configuration.
 type Options struct {
 	level  string
 	format string
 }
 
+// Option configures logger options.
 type Option func(*Options)
 
 // WithLevel sets log level.

@@ -1,0 +1,28 @@
+package llm
+
+import (
+	"context"
+
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
+)
+
+// ChatRepository stores chats.
+type ChatRepository interface {
+	// CreateChat creates a chat and returns it.
+	CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error)
+}
+
+// LLMService interacts with the LLM backend.
+type LLMService struct {
+	chat ChatRepository
+	cfg  *config.LLMConfig
+}
+
+// NewLLMService creates an LLM service.
+func NewLLMService(chat ChatRepository, cfg *config.LLMConfig) *LLMService {
+	return &LLMService{
+		chat: chat,
+		cfg:  cfg,
+	}
+}

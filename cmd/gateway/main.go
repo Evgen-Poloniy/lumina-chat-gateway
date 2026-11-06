@@ -1,3 +1,4 @@
+// Package main is the entry point of the Lumina Gateway service.
 package main
 
 import (
@@ -6,18 +7,27 @@ import (
 	"net/http"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/joho/godotenv"
 	"github.com/sirupsen/logrus"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/logs"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/postgres"
 	http_server "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/server/http"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/llm"
 	http_router "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/common"
 	v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/v1"
 )
 
+// connectTimeout limits the initial database connection.
+const connectTimeout = 5 * time.Second
+
 func main() {
+	_ = godotenv.Load()
+
 	cfg, err := config.LoadConfig(config.DefaultConfigPath)
 	if err != nil {
 		logrus.Fatalf("error when loading config: %v", err)
@@ -28,9 +38,29 @@ func main() {
 		logs.WithLevel(cfg.Logger.Level),
 	)
 
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	db, err := postgres.NewPostgreSQL(
+		ctx,
+		cfg.Postgres.DSN(),
+		postgres.WithMaxOpenConns(cfg.Postgres.MaxOpenConns),
+		postgres.WithMaxIdleConns(cfg.Postgres.MaxIdleConns),
+		postgres.WithConnMaxLifetime(cfg.Postgres.ConnMaxLifetime),
+		postgres.WithConnMaxIdleLifetime(cfg.Postgres.ConnMaxIdleLifetime),
+	)
+	defer func() {
+		if err := db.Close(); err != nil {
+			logrus.Fatalf("error when closing connecting to postgres: %v", err)
+		}
+	}()
+
+	chatRepository := postgres.NewPostgresRepository(db)
+	llmService := llm.NewLLMService(chatRepository, &cfg.LLM)
+
 	router := http_router.NewRouter(
 		common.NewHandler(),
-		v1.NewHandler(&cfg.CORS),
+		v1.NewHandler(&cfg.CORS, llmService),
 	)
 
 	server := http_server.NewServer(
@@ -44,9 +74,6 @@ func main() {
 		http_server.WithMaxHeaderBytes(cfg.Server.MaxHeaderBytes),
 		http_server.WithTLS(cfg.Server.TLSCertFile, cfg.Server.TLSKeyFile),
 	)
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	go func() {
 		logrus.Infof("server is running on %s:%d", cfg.Server.Host, cfg.Server.Port)

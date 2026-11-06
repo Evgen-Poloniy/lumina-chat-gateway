@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -9,10 +11,11 @@ import (
 )
 
 const (
+	// DefaultConfigPath is the default path to the configuration file.
 	DefaultConfigPath = "configs/config.yml"
 )
 
-// ServerConfig represents config with tags from cleanenv library.
+// ServerConfig represents the HTTP server configuration.
 type ServerConfig struct {
 	Host                    string        `env:"API_HOST" env-required:"true"`
 	Port                    int           `env:"API_PORT" env-required:"true"`
@@ -26,7 +29,7 @@ type ServerConfig struct {
 	IdleTimeout             time.Duration `yaml:"idle_timeout" env-default:"60s"`
 }
 
-// LoggerConfig represents logging config from config.yml.
+// LoggerConfig represents the logging configuration.
 type LoggerConfig struct {
 	Level  string `yaml:"level" env-default:"info" validate:"oneof=trace debug info warn error panic fatal"`
 	Format string `yaml:"format" env-default:"json" validate:"oneof=text json"`
@@ -35,6 +38,41 @@ type LoggerConfig struct {
 // AuthConfig represents authentication config.
 type AuthConfig struct {
 	ApiKey string `env:"API_KEY" env-required:"true"`
+}
+
+// LLMConfig represents the LLM service configuration.
+type LLMConfig struct {
+	ChatNameMaxLength int `yaml:"chat_name_max_length" env:"CHAT_NAME_MAX_LENGTH" env-default:"30" validate:"required,gt=0"`
+}
+
+// PostgresConfig represents the PostgreSQL configuration.
+type PostgresConfig struct {
+	Host                string        `env:"DB_HOST" validate:"required"`
+	Port                string        `env:"DB_PORT" validate:"required"`
+	Username            string        `env:"DB_USER" validate:"required"`
+	Password            string        `env:"DB_PASSWORD" validate:"required"`
+	DBName              string        `env:"DB_NAME" validate:"required"`
+	SSLMode             string        `env:"SSL_MODE" validate:"required,oneof=disable require"`
+	MaxOpenConns        int           `yaml:"max_open_conns" env-default:"25"`
+	MaxIdleConns        int           `yaml:"max_idle_conns" env-default:"25"`
+	ConnMaxLifetime     time.Duration `yaml:"conn_max_lifetime" env-default:"5m"`
+	ConnMaxIdleLifetime time.Duration `yaml:"conn_max_idle_lifetime" env-default:"2m"`
+}
+
+// DSN returns the PostgreSQL connection string.
+func (c PostgresConfig) DSN() string {
+	u := &url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(c.Username, c.Password),
+		Host:   net.JoinHostPort(c.Host, c.Port),
+		Path:   "/" + c.DBName,
+	}
+
+	query := u.Query()
+	query.Set("sslmode", c.SSLMode)
+	u.RawQuery = query.Encode()
+
+	return u.String()
 }
 
 // CORSConfig represents the cross-origin resource sharing policy.
@@ -46,15 +84,17 @@ type CORSConfig struct {
 	MaxAge           time.Duration `yaml:"max_age"`
 }
 
-// Config represents dataclass with all configs.
+// Config represents the application configuration.
 type Config struct {
-	Server ServerConfig `yaml:"server"`
-	Logger LoggerConfig `yaml:"logger"`
-	CORS   CORSConfig   `yaml:"cors"`
-	Auth   AuthConfig   `yaml:"auth"`
+	Server   ServerConfig   `yaml:"server"`
+	Logger   LoggerConfig   `yaml:"logger"`
+	CORS     CORSConfig     `yaml:"cors"`
+	Auth     AuthConfig     `yaml:"auth"`
+	LLM      LLMConfig      `yaml:"llm"`
+	Postgres PostgresConfig `yaml:"postgres"`
 }
 
-// LoadConfig load config.
+// LoadConfig loads the configuration from the given path.
 func LoadConfig(path string) (*Config, error) {
 	var cfg Config
 	if err := cleanenv.ReadConfig(path, &cfg); err != nil {
@@ -65,6 +105,14 @@ func LoadConfig(path string) (*Config, error) {
 
 	if err := validate.Struct(cfg.Logger); err != nil {
 		return nil, fmt.Errorf("invalid logger config: %w", err)
+	}
+
+	if err := validate.Struct(cfg.LLM); err != nil {
+		return nil, fmt.Errorf("invalid llm config: %w", err)
+	}
+
+	if err := validate.Struct(cfg.Postgres); err != nil {
+		return nil, fmt.Errorf("invalid postgres config: %w", err)
 	}
 
 	return &cfg, nil

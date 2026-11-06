@@ -1,3 +1,4 @@
+// Package http provides a configurable HTTP server with graceful shutdown.
 package http
 
 import (

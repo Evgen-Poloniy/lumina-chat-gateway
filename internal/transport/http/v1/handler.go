@@ -1,28 +1,39 @@
 package v1
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 )
 
-const basePath = "/api/v1"
+// LLMService defines the chat operations used by the v1 HTTP API.
+type LLMService interface {
+	// CreateChat creates a chat and returns it.
+	CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error)
+}
 
 // Handler serves the v1 HTTP API.
 type Handler struct {
 	corsConfig *config.CORSConfig
+	llm        LLMService
 }
 
 // NewHandler creates a v1 API handler.
-func NewHandler(corsConfig *config.CORSConfig) *Handler {
+func NewHandler(corsConfig *config.CORSConfig, llm LLMService) *Handler {
 	return &Handler{
 		corsConfig: corsConfig,
+		llm:        llm,
 	}
 }
 
 // RegisterRoutes registers the v1 API routes on the router.
 func (h *Handler) RegisterRoutes(router gin.IRouter) {
-	api := router.Group(basePath)
+	api := router.Group("/api/v1")
 	api.Use(middleware.CORS(h.corsConfig))
+
+	api.POST("/chat/create", h.createChat)
 }

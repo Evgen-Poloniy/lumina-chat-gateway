@@ -1,9 +1,13 @@
 # lumina-chat-gateway
 
 Lumina Gateway is a realtime, event-driven Go service that sits between
-end-users and an LLM backend. It accepts prompts over REST and WebSocket,
-publishes them to Kafka, and relays LLM response events from Redis Pub/Sub back
-to connected clients over WebSocket.
+end-users and an LLM backend. The target architecture accepts prompts over REST
+and WebSocket, publishes them to Kafka, and relays LLM response events from
+Redis Pub/Sub back to connected clients.
+
+Currently implemented: the HTTP server, common health endpoints, CORS and
+security middleware, the v1 REST endpoint for creating chats, and a PostgreSQL
+chat repository. Kafka, WebSocket, and Redis adapters are in progress.
 
 ## Quick start
 
@@ -19,29 +23,85 @@ make certs
 API_HOST=localhost
 API_PORT=8080
 API_KEY=dev-api-key
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=lumina
+SSL_MODE=disable
 ```
 
-3. Run the service:
+3. Apply the database migrations, for example:
+
+```bash
+PGPASSWORD=postgres psql -h localhost -U postgres -d lumina \
+  -f migrations/0001_create_chats.up.sql
+```
+
+4. Run the service:
 
 ```bash
 make run
 ```
 
 Configuration is read from `configs/config.yml` and can be overridden with
-environment variables. The server serves HTTPS with the certificates specified
-by `server.tls_cert_file` / `server.tls_key_file`; use `curl -k` for the local
-self-signed certificate.
+environment variables. The server serves HTTPS when `server.tls_cert_file` and
+`server.tls_key_file` are set; use `curl -k` for the local self-signed
+certificate.
+
+## Configuration
+
+| Section    | Description                                                     |
+|------------|-----------------------------------------------------------------|
+| `server`   | Host, port, timeouts, limits, TLS certificate and key files     |
+| `logger`   | Log level and format (`json` or `text`)                         |
+| `cors`     | Allowed origin, methods, headers, credentials, and max age      |
+| `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |
+| `postgres` | Connection pool settings (max open/idle connections, lifetimes) |
+
+Required environment variables: `API_HOST`, `API_PORT`, `API_KEY`,
+`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SSL_MODE`.
+`CHAT_NAME_MAX_LENGTH` can override the chat name limit.
 
 ## Endpoints
 
-| Method | Path        | Description                     |
-|--------|-------------|---------------------------------|
-| GET    | `/healthz`  | Liveness probe (non-versioned)  |
-| GET    | `/readyz`   | Readiness probe (non-versioned) |
+| Method | Path                   | Description        |
+|--------|------------------------|--------------------|
+| GET    | `/healthz`             | Liveness probe     |
+| GET    | `/readyz`              | Readiness probe    |
+| POST   | `/api/v1/chat/create`  | Create a chat      |
 
-Versioned business routes will live under `/api/v1`.
+### Create chat
+
+```http
+POST /api/v1/chat/create
+Content-Type: application/json
+
+{
+  "user_id": "b6f6c2f0-6f6f-4f6f-8f6f-6f6f6f6f6f6f",
+  "prompt": "Explain Go interfaces",
+  "model": "gpt-4o"
+}
+```
+
+```http
+200 OK
+
+{
+  "chat_id": "3d0f5c1e-7a2b-4c8d-9e1f-2a3b4c5d6e7f",
+  "user_id": "b6f6c2f0-6f6f-4f6f-8f6f-6f6f6f6f6f6f",
+  "chat_name": "Explain Go interfaces",
+  "model": "gpt-4o"
+}
+```
+
+The chat name is generated from the prompt and truncated to
+`llm.chat_name_max_length` runes.
 
 ## How it works
+
+Target request lifecycle:
 
 1. Client connects to the server by WebSocket.
 2. Client sends a prompt via the `POST` REST endpoint.
@@ -61,12 +121,7 @@ Versioned business routes will live under `/api/v1`.
 
 - Go
 - Gin for the HTTP API
-- WebSocket for streaming
 - PostgreSQL via sqlx
-- Redis via go-redis
-- Apache Kafka via confluent-kafka-go
-
-## Documentation
-
-- [Code style](docs/code_style.md)
-- [Agent guide](AGENTS.md)
+- WebSocket for streaming (in progress)
+- Redis via go-redis (in progress)
+- Apache Kafka via confluent-kafka-go (in progress)

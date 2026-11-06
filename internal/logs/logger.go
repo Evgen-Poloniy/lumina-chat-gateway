@@ -4,7 +4,7 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// SetupLogger setups logrus logger.
+// SetupLogger configures the global logrus logger.
 func SetupLogger(opts ...Option) {
 	options := &Options{
 		level:  warnLevel,
