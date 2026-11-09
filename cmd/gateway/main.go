@@ -9,7 +9,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/sirupsen/logrus"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
@@ -26,8 +25,6 @@ import (
 const connectTimeout = 5 * time.Second
 
 func main() {
-	_ = godotenv.Load()
-
 	cfg, err := config.LoadConfig(config.DefaultConfigPath)
 	if err != nil {
 		logrus.Fatalf("error when loading config: %v", err)
