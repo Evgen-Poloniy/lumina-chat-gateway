@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS chats (
-    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id         UUID        PRIMARY KEY,
     user_id    UUID        NOT NULL,
     name       TEXT        NOT NULL,
     model      TEXT        NOT NULL,

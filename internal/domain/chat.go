@@ -18,6 +18,7 @@ type Chat struct {
 
 // CreateChat contains the data required to create a chat.
 type CreateChat struct {
+	ID     uuid.UUID
 	UserID uuid.UUID
 	Name   string
 	Model  string

@@ -10,8 +10,9 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
 
-// createChatParams contains the data required to insert a chat.
-type createChatParams struct {
+// createChat contains the data required to insert a chat.
+type createChat struct {
+	ID     uuid.UUID `db:"id"`
 	UserID uuid.UUID `db:"user_id"`
 	Name   string    `db:"name"`
 	Model  string    `db:"model"`
@@ -20,11 +21,12 @@ type createChatParams struct {
 // CreateChat creates a chat and returns it.
 func (r *PostgresRepository) CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error) {
 	const insertChatQuery = `
-		INSERT INTO chats (user_id, name, model)
+		INSERT INTO chats (id, user_id, name, model)
 		VALUES (:user_id, :name, :model)
 		RETURNING id, user_id, name, model, created_at`
 
-	params := createChatParams{
+	params := createChat{
+		ID:     chat.ID,
 		UserID: chat.UserID,
 		Name:   chat.Name,
 		Model:  chat.Model,
