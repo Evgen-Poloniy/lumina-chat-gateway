@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/sirupsen/logrus"
 
@@ -20,9 +19,6 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/common"
 	v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/v1"
 )
-
-// connectTimeout limits the initial database connection.
-const connectTimeout = 5 * time.Second
 
 func main() {
 	cfg, err := config.LoadConfig(config.DefaultConfigPath)
