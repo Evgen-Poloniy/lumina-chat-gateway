@@ -2,7 +2,6 @@ package llm
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 	"github.com/google/uuid"
@@ -17,7 +16,11 @@ func (s *LLMService) CreateChat(ctx context.Context, chat *domain.CreateChat) (d
 
 	created, err := s.chat.CreateChat(ctx, chat)
 	if err != nil {
-		return domain.Chat{}, fmt.Errorf("create chat error: %w", err)
+		return domain.Chat{}, domain.NewAppError(
+			domain.InternalError,
+			"failed to create chat",
+			err,
+		)
 	}
 
 	return created, nil
