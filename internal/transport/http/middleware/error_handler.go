@@ -18,11 +18,6 @@ var httpStatusMap = map[string]int{
 	domain.InternalError:      http.StatusInternalServerError,
 }
 
-// ResponseError is the response body returned for an error.
-type ResponseError struct {
-	Error Error `json:"error"`
-}
-
 // Error describes an error returned to the client.
 type Error struct {
 	Code    string `json:"code"`
@@ -60,11 +55,9 @@ func ErrorHandler() gin.HandlerFunc {
 
 		c.Set(errorCodeKey, code)
 
-		c.JSON(statusCode, ResponseError{
-			Error: Error{
-				Code:    code,
-				Message: message,
-			},
+		c.JSON(statusCode, Error{
+			Code:    code,
+			Message: message,
 		})
 	}
 }

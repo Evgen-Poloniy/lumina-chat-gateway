@@ -33,7 +33,7 @@ func Logging() gin.HandlerFunc {
 		if len(c.Errors) > 0 {
 			err := c.Errors.Last().Err
 
-			if val, exists := c.Get("code"); exists {
+			if val, exists := c.Get(errorCodeKey); exists {
 				if v, ok := val.(string); ok {
 					entry = entry.WithField("code", v)
 				}
