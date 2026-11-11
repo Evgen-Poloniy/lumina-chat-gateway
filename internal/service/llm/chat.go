@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 	"github.com/google/uuid"
@@ -24,4 +25,26 @@ func (s *LLMService) CreateChat(ctx context.Context, chat *domain.CreateChat) (d
 	}
 
 	return created, nil
+}
+
+// UpdateChat updates a chat's name and model and returns it.
+func (s *LLMService) UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error) {
+	updated, err := s.chat.UpdateChat(ctx, chat)
+	if err != nil {
+		if errors.Is(err, domain.ErrChatNotFound) {
+			return domain.Chat{}, domain.NewAppError(
+				domain.ChatNotFound,
+				"chat not found",
+				err,
+			)
+		}
+
+		return domain.Chat{}, domain.NewAppError(
+			domain.InternalError,
+			"failed to update chat",
+			err,
+		)
+	}
+
+	return updated, nil
 }

@@ -14,6 +14,9 @@ import (
 type LLMService interface {
 	// CreateChat creates a chat and returns it.
 	CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error)
+
+	// UpdateChat updates a chat's name and model and returns it.
+	UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error)
 }
 
 // Handler serves the v1 HTTP API.
@@ -35,5 +38,6 @@ func (h *Handler) RegisterRoutes(router gin.IRouter) {
 	api := router.Group("/api/v1")
 	api.Use(middleware.CORS(h.corsConfig))
 
-	api.POST("/chat/create", h.createChat)
+	api.POST("/chat", h.createChat)
+	api.PATCH("/chat/:id", h.updateChat)
 }

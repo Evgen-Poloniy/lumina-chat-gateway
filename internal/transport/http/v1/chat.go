@@ -15,8 +15,14 @@ type createChatReq struct {
 	Model  string    `json:"model" binding:"required"`
 }
 
-// createChatResp is the response body for a created chat.
-type createChatResp struct {
+// updateChatReq is the request body for updating a chat.
+type updateChatReq struct {
+	Name  string `json:"name" binding:"required"`
+	Model string `json:"model" binding:"required"`
+}
+
+// chatResp is the response body for a chat.
+type chatResp struct {
 	ChatID   uuid.UUID `json:"chat_id" binding:"required"`
 	UserID   uuid.UUID `json:"user_id" binding:"required"`
 	ChatName string    `json:"chat_name" binding:"required"`
@@ -47,7 +53,49 @@ func (h *Handler) createChat(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, createChatResp{
+	c.JSON(http.StatusOK, chatResp{
+		ChatID:   chat.ID,
+		UserID:   chat.UserID,
+		ChatName: chat.Name,
+		Model:    chat.Model,
+	})
+}
+
+// updateChat handles chat update requests.
+func (h *Handler) updateChat(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		_ = c.Error(domain.NewAppError(
+			domain.InvalidChatID,
+			"invalid chat id",
+			err,
+		))
+		return
+	}
+
+	var req updateChatReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(domain.NewAppError(
+			domain.InvalidRequestBody,
+			"invalid request body",
+			err,
+		))
+		return
+	}
+
+	updateChat := domain.UpdateChat{
+		ID:    id,
+		Name:  req.Name,
+		Model: req.Model,
+	}
+
+	chat, err := h.llm.UpdateChat(c.Request.Context(), &updateChat)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+
+	c.JSON(http.StatusOK, chatResp{
 		ChatID:   chat.ID,
 		UserID:   chat.UserID,
 		ChatName: chat.Name,

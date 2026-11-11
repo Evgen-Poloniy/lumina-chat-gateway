@@ -2,6 +2,8 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -49,4 +51,48 @@ func (r *PostgresRepository) CreateChat(ctx context.Context, chat *domain.Create
 	}
 
 	return created, nil
+}
+
+// updateChat contains the data required to update a chat.
+type updateChat struct {
+	ID    uuid.UUID `db:"id"`
+	Name  string    `db:"name"`
+	Model string    `db:"model"`
+}
+
+// UpdateChat updates a chat's name and model and returns it.
+func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error) {
+	const updateChatQuery = `
+		UPDATE chats
+		SET name = :name, model = :model
+		WHERE id = :id
+		RETURNING id, user_id, name, model, created_at`
+
+	params := updateChat{
+		ID:    chat.ID,
+		Name:  chat.Name,
+		Model: chat.Model,
+	}
+
+	query, args, err := sqlx.Named(updateChatQuery, params)
+	if err != nil {
+		return domain.Chat{}, fmt.Errorf("build update chat query: %w", err)
+	}
+
+	var updated domain.Chat
+	if err := r.db.QueryRowxContext(ctx, r.db.Rebind(query), args...).Scan(
+		&updated.ID,
+		&updated.UserID,
+		&updated.Name,
+		&updated.Model,
+		&updated.CreatedAt,
+	); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.Chat{}, domain.ErrChatNotFound
+		}
+
+		return domain.Chat{}, fmt.Errorf("update chat: %w", err)
+	}
+
+	return updated, nil
 }

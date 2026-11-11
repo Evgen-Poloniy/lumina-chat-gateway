@@ -15,6 +15,8 @@ const errorCodeKey = "code"
 // httpStatusMap maps an application error code to an HTTP status code.
 var httpStatusMap = map[string]int{
 	domain.InvalidRequestBody: http.StatusBadRequest,
+	domain.InvalidChatID:      http.StatusBadRequest,
+	domain.ChatNotFound:       http.StatusNotFound,
 	domain.InternalError:      http.StatusInternalServerError,
 }
 

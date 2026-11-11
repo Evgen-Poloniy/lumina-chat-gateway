@@ -25,6 +25,13 @@ type CreateChat struct {
 	Prompt string
 }
 
+// UpdateChat contains the fields of a chat that can be updated.
+type UpdateChat struct {
+	ID    uuid.UUID
+	Name  string
+	Model string
+}
+
 // MakeChatName returns a chat name from the prompt limited to maxLength runes.
 func MakeChatName(prompt string, maxLength int) string {
 	runes := []rune(strings.TrimSpace(prompt))

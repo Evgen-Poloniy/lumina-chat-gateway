@@ -11,6 +11,9 @@ import (
 type ChatRepository interface {
 	// CreateChat creates a chat and returns it.
 	CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error)
+
+	// UpdateChat updates a chat's name and model and returns it.
+	UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error)
 }
 
 // LLMService interacts with the LLM backend.

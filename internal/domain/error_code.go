@@ -4,6 +4,11 @@ package domain
 const (
 	// InvalidRequestBody indicates a malformed or missing request body.
 	InvalidRequestBody = "INVALID_REQUEST_BODY"
+
+	// InvalidChatID indicates a malformed chat identifier.
+	InvalidChatID = "INVALID_CHAT_ID"
+	// ChatNotFound indicates that the requested chat does not exist.
+	ChatNotFound = "CHAT_NOT_FOUND"
 	// InternalError indicates an unexpected server-side error.
 	InternalError = "INTERNAL_ERROR"
 	// UnknownError indicates an error that is not an application error.

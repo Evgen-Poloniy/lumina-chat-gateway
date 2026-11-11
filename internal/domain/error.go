@@ -1,5 +1,10 @@
 package domain
 
+import "errors"
+
+// ErrChatNotFound indicates that the requested chat does not exist.
+var ErrChatNotFound = errors.New("chat not found")
+
 // AppError represents an application error with a machine-readable code,
 // a user-facing message, and the underlying error for logging.
 type AppError struct {
