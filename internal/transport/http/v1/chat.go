@@ -102,3 +102,23 @@ func (h *Handler) updateChat(c *gin.Context) {
 		Model:    chat.Model,
 	})
 }
+
+// deleteChat handles chat deletion requests.
+func (h *Handler) deleteChat(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		_ = c.Error(domain.NewAppError(
+			domain.InvalidChatID,
+			"invalid chat id",
+			err,
+		))
+		return
+	}
+
+	if err := h.llm.DeleteChat(c.Request.Context(), id); err != nil {
+		_ = c.Error(err)
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}

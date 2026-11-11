@@ -96,3 +96,24 @@ func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.Update
 
 	return updated, nil
 }
+
+// DeleteChat deletes a chat by ID.
+func (r *PostgresRepository) DeleteChat(ctx context.Context, id uuid.UUID) error {
+	const deleteChatQuery = `DELETE FROM chats WHERE id = $1`
+
+	result, err := r.db.ExecContext(ctx, r.db.Rebind(deleteChatQuery), id)
+	if err != nil {
+		return fmt.Errorf("delete chat: %w", err)
+	}
+
+	deleted, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get deleted rows count: %w", err)
+	}
+
+	if deleted == 0 {
+		return domain.ErrChatNotFound
+	}
+
+	return nil
+}

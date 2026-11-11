@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
@@ -17,6 +18,9 @@ type LLMService interface {
 
 	// UpdateChat updates a chat's name and model and returns it.
 	UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error)
+
+	// DeleteChat deletes a chat by ID.
+	DeleteChat(ctx context.Context, id uuid.UUID) error
 }
 
 // Handler serves the v1 HTTP API.
@@ -40,4 +44,5 @@ func (h *Handler) RegisterRoutes(router gin.IRouter) {
 
 	api.POST("/chat", h.createChat)
 	api.PATCH("/chat/:id", h.updateChat)
+	api.DELETE("/chat/:id", h.deleteChat)
 }

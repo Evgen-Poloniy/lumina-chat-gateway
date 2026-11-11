@@ -3,6 +3,8 @@ package llm
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
@@ -14,6 +16,9 @@ type ChatRepository interface {
 
 	// UpdateChat updates a chat's name and model and returns it.
 	UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error)
+
+	// DeleteChat deletes a chat by ID.
+	DeleteChat(ctx context.Context, id uuid.UUID) error
 }
 
 // LLMService interacts with the LLM backend.

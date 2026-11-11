@@ -48,3 +48,24 @@ func (s *LLMService) UpdateChat(ctx context.Context, chat *domain.UpdateChat) (d
 
 	return updated, nil
 }
+
+// DeleteChat deletes a chat by ID.
+func (s *LLMService) DeleteChat(ctx context.Context, id uuid.UUID) error {
+	if err := s.chat.DeleteChat(ctx, id); err != nil {
+		if errors.Is(err, domain.ErrChatNotFound) {
+			return domain.NewAppError(
+				domain.ChatNotFound,
+				"chat not found",
+				err,
+			)
+		}
+
+		return domain.NewAppError(
+			domain.InternalError,
+			"failed to delete chat",
+			err,
+		)
+	}
+
+	return nil
+}
