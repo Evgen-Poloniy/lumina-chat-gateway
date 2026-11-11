@@ -1,0 +1,307 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
+)
+
+// newTestRepository creates a repository backed by sqlmock.
+func newTestRepository(t *testing.T) (*PostgresRepository, sqlmock.Sqlmock) {
+	t.Helper()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	if err != nil {
+		t.Fatalf("create sql mock: %v", err)
+	}
+
+	t.Cleanup(func() {
+		_ = db.Close()
+	})
+
+	return NewPostgresRepository(sqlx.NewDb(db, "pgx")), mock
+}
+
+func TestPostgresRepository_CreateChat(t *testing.T) {
+	const createChatQuery = `
+		INSERT INTO chats (id, user_id, name, model)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id, user_id, name, model, created_at`
+
+	var (
+		chatID    = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+		userID    = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+		createdAt = time.Date(2026, time.November, 11, 12, 0, 0, 0, time.UTC)
+	)
+
+	chat := &domain.CreateChat{
+		ID:     chatID,
+		UserID: userID,
+		Name:   "test chat",
+		Model:  "gpt-4o",
+	}
+
+	want := domain.Chat{
+		ID:        chatID,
+		UserID:    userID,
+		Name:      "test chat",
+		Model:     "gpt-4o",
+		CreatedAt: createdAt,
+	}
+
+	tests := []struct {
+		name    string
+		setup   func(mock sqlmock.Sqlmock)
+		want    domain.Chat
+		wantErr bool
+	}{
+		{
+			name: "success",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(createChatQuery).
+					WithArgs(chatID, userID, "test chat", "gpt-4o").
+					WillReturnRows(sqlmock.NewRows(
+						[]string{"id", "user_id", "name", "model", "created_at"},
+					).AddRow(chatID.String(), userID.String(), "test chat", "gpt-4o", createdAt))
+			},
+			want: want,
+		},
+		{
+			name: "query error",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(createChatQuery).
+					WithArgs(chatID, userID, "test chat", "gpt-4o").
+					WillReturnError(errors.New("db error"))
+			},
+			wantErr: true,
+		},
+		{
+			name: "scan error",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(createChatQuery).
+					WithArgs(chatID, userID, "test chat", "gpt-4o").
+					WillReturnRows(sqlmock.NewRows(
+						[]string{"id", "user_id", "name", "model", "created_at"},
+					).AddRow("invalid-uuid", userID.String(), "test chat", "gpt-4o", createdAt))
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, mock := newTestRepository(t)
+			tt.setup(mock)
+
+			got, err := repo.CreateChat(context.Background(), chat)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected error, got nil")
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+
+				if !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("got chat %+v, want %+v", got, tt.want)
+				}
+			}
+
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Errorf("unmet sql expectations: %v", err)
+			}
+		})
+	}
+}
+
+func TestPostgresRepository_UpdateChat(t *testing.T) {
+	const updateChatQuery = `
+		UPDATE chats
+		SET name = $1, model = $2
+		WHERE id = $3
+		RETURNING id, user_id, name, model, created_at`
+
+	var (
+		chatID    = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+		userID    = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+		createdAt = time.Date(2026, time.November, 11, 12, 0, 0, 0, time.UTC)
+	)
+
+	chat := &domain.UpdateChat{
+		ID:    chatID,
+		Name:  "new name",
+		Model: "new model",
+	}
+
+	want := domain.Chat{
+		ID:        chatID,
+		UserID:    userID,
+		Name:      "new name",
+		Model:     "new model",
+		CreatedAt: createdAt,
+	}
+
+	tests := []struct {
+		name      string
+		setup     func(mock sqlmock.Sqlmock)
+		want      domain.Chat
+		wantErr   bool
+		wantErrIs error
+	}{
+		{
+			name: "success",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(updateChatQuery).
+					WithArgs("new name", "new model", chatID).
+					WillReturnRows(sqlmock.NewRows(
+						[]string{"id", "user_id", "name", "model", "created_at"},
+					).AddRow(chatID.String(), userID.String(), "new name", "new model", createdAt))
+			},
+			want: want,
+		},
+		{
+			name: "chat not found",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(updateChatQuery).
+					WithArgs("new name", "new model", chatID).
+					WillReturnError(sql.ErrNoRows)
+			},
+			wantErr:   true,
+			wantErrIs: domain.ErrChatNotFound,
+		},
+		{
+			name: "query error",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(updateChatQuery).
+					WithArgs("new name", "new model", chatID).
+					WillReturnError(errors.New("db error"))
+			},
+			wantErr: true,
+		},
+		{
+			name: "scan error",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(updateChatQuery).
+					WithArgs("new name", "new model", chatID).
+					WillReturnRows(sqlmock.NewRows(
+						[]string{"id", "user_id", "name", "model", "created_at"},
+					).AddRow("invalid-uuid", userID.String(), "new name", "new model", createdAt))
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, mock := newTestRepository(t)
+			tt.setup(mock)
+
+			got, err := repo.UpdateChat(context.Background(), chat)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected error, got nil")
+				}
+
+				if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
+					t.Errorf("got error %v, want %v", err, tt.wantErrIs)
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+
+				if !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("got chat %+v, want %+v", got, tt.want)
+				}
+			}
+
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Errorf("unmet sql expectations: %v", err)
+			}
+		})
+	}
+}
+
+func TestPostgresRepository_DeleteChat(t *testing.T) {
+	const deleteChatQuery = `DELETE FROM chats WHERE id = $1`
+
+	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+
+	tests := []struct {
+		name      string
+		setup     func(mock sqlmock.Sqlmock)
+		wantErr   bool
+		wantErrIs error
+	}{
+		{
+			name: "success",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectExec(deleteChatQuery).
+					WithArgs(chatID).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+			},
+		},
+		{
+			name: "chat not found",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectExec(deleteChatQuery).
+					WithArgs(chatID).
+					WillReturnResult(sqlmock.NewResult(0, 0))
+			},
+			wantErr:   true,
+			wantErrIs: domain.ErrChatNotFound,
+		},
+		{
+			name: "exec error",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectExec(deleteChatQuery).
+					WithArgs(chatID).
+					WillReturnError(errors.New("db error"))
+			},
+			wantErr: true,
+		},
+		{
+			name: "rows affected error",
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectExec(deleteChatQuery).
+					WithArgs(chatID).
+					WillReturnResult(sqlmock.NewErrorResult(errors.New("rows affected error")))
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, mock := newTestRepository(t)
+			tt.setup(mock)
+
+			err := repo.DeleteChat(context.Background(), chatID)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected error, got nil")
+				}
+
+				if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
+					t.Errorf("got error %v, want %v", err, tt.wantErrIs)
+				}
+			} else if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Errorf("unmet sql expectations: %v", err)
+			}
+		})
+	}
+}

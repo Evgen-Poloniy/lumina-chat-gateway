@@ -11,6 +11,9 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 )
 
+// Generate a mock of LLMService to test HTTP handlers with httptest without a real service.
+//go:generate go tool mockgen -source=handler.go -destination=mocks/mock_llm_service.go -package=mock_llm_service
+
 // LLMService defines the chat operations used by the v1 HTTP API.
 type LLMService interface {
 	// CreateChat creates a chat and returns it.

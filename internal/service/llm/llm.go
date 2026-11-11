@@ -9,6 +9,9 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
 
+// Generate a mock of ChatRepository to test the LLM service in isolation from PostgreSQL.
+//go:generate go tool mockgen -source=llm.go -destination=mocks/mock_chat_repository.go -package=mock_chat_repository
+
 // ChatRepository stores chats.
 type ChatRepository interface {
 	// CreateChat creates a chat and returns it.

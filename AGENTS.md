@@ -27,6 +27,23 @@ at once:
 
 [Request lifecycle](docs/architecture/request_lifecycle.md)
 
+## Testing
+
+- **Unit tests** — standard library `testing` with table-driven test cases.
+- **HTTP handlers** — standard library `net/http/httptest`.
+- **Mocks** — uber-go/mock (`gomock` + `mockgen`), generated from interfaces via
+  `//go:generate` and `make mocks`.
+- **Database repository** — DATA-DOG/go-sqlmock.
+- **Integration tests** — testcontainers-go.
+
+Commands:
+
+- `make unit-test` — unit tests with coverage and `-race`;
+- `make test-race` — all tests with `-race`;
+- `make integration-test` — integration tests in `tests/integration` under the
+  `integration` build tag (testcontainers-go, requires Docker);
+- `make mocks` — regenerate mocks.
+
 ## Requirements
 
 Golang clear architecture, semantic code by Go rules, english description.

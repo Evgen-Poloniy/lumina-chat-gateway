@@ -9,6 +9,8 @@
 - **Migration**: migrate.
 - **Logging**: logrus.
 - **Testing**:
-  - **Mocks**: uber-go/mock.
-  - **Integration tests**: testcontainers-go.
-  - **Unit tests**: testify, sqlmock.
+  - **Framework**: standard library `testing` (table-driven tests).
+  - **HTTP handlers**: standard library `net/http/httptest`.
+  - **Mocks**: uber-go/mock (`gomock` + `mockgen`, generated via `go generate`).
+  - **Database unit tests**: DATA-DOG/go-sqlmock.
+  - **Integration tests**: testcontainers-go (PostgreSQL and other services).

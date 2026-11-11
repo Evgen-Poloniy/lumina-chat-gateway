@@ -33,7 +33,7 @@ unit-test:
 .PHONY: unit-test
 
 integration-test:
-	go test -race -count=1 -v ./tests/integration/...
+	go test -tags=integration -race -count=1 -v ./tests/integration/...
 .PHONY: integration-test
 
 test-html:

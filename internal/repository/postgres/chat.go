@@ -24,7 +24,7 @@ type createChat struct {
 func (r *PostgresRepository) CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error) {
 	const insertChatQuery = `
 		INSERT INTO chats (id, user_id, name, model)
-		VALUES (:user_id, :name, :model)
+		VALUES (:id, :user_id, :name, :model)
 		RETURNING id, user_id, name, model, created_at`
 
 	params := createChat{
