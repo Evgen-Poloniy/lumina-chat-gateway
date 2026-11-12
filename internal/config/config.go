@@ -37,7 +37,20 @@ type LoggerConfig struct {
 
 // AuthConfig represents authentication config.
 type AuthConfig struct {
-	ApiKey string `env:"API_KEY" env-required:"true"`
+	JWKSURL           string   `yaml:"jwks_url" env-required:"true"`
+	SigningAlgorithms []string `yaml:"allowed_signing_algorithms" env-default:"RS256"`
+	IdPApiKey         string   `env:"IDP_API_KEY" env-required:"true"`
+
+	// JWKSRefreshInterval is the period of the background JWKS refresh.
+	JWKSRefreshInterval time.Duration `yaml:"jwks_refresh_interval" env-default:"1h"`
+
+	// UnknownKIDRefreshInterval is the minimum interval between on-demand
+	// JWKS refreshes triggered by a token with an unknown key ID.
+	UnknownKIDRefreshInterval time.Duration `yaml:"unknown_kid_refresh_interval" env-default:"5m"`
+
+	// UnknownKIDRefreshWaitMax is the maximum time a token check waits for
+	// the on-demand JWKS refresh rate limiter.
+	UnknownKIDRefreshWaitMax time.Duration `yaml:"unknown_kid_refresh_wait_max" env-default:"1m"`
 }
 
 // LLMConfig represents the LLM service configuration.

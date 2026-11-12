@@ -5,6 +5,18 @@ import "errors"
 // ErrChatNotFound indicates that the requested chat does not exist.
 var ErrChatNotFound = errors.New("chat not found")
 
+// Authentication errors.
+var (
+	// ErrMissingAuthorizationHeader indicates that the Authorization header is absent.
+	ErrMissingAuthorizationHeader = errors.New("authorization header is missing")
+
+	// ErrInvalidAuthorizationScheme indicates that the authorization scheme is not Bearer.
+	ErrInvalidAuthorizationScheme = errors.New("authorization header must use the Bearer scheme")
+
+	// ErrMissingAccessToken indicates that the access token is missing.
+	ErrMissingAccessToken = errors.New("access token is missing")
+)
+
 // AppError represents an application error with a machine-readable code,
 // a user-facing message, and the underlying error for logging.
 type AppError struct {

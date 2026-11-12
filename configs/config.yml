@@ -14,6 +14,14 @@ logger:
   level: "info"
   format: "json"
 
+auth:
+  jwks_url: "http://casdoor:8000/.well-known/jwks.json"
+  allowed_signing_algorithms:
+    - "RS256"
+  jwks_refresh_interval: 1h
+  unknown_kid_refresh_interval: 5m
+  unknown_kid_refresh_wait_max: 1m
+
 llm:
   chat_name_max_length: 30
 

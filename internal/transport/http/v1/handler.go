@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 
+	"github.com/MicahParks/keyfunc/v3"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
@@ -29,13 +30,23 @@ type LLMService interface {
 // Handler serves the v1 HTTP API.
 type Handler struct {
 	corsConfig *config.CORSConfig
+	authConfig *config.AuthConfig
+	keys       keyfunc.Keyfunc
 	llm        LLMService
 }
 
 // NewHandler creates a v1 API handler.
-func NewHandler(corsConfig *config.CORSConfig, llm LLMService) *Handler {
+// Authentication is enabled when the JWKS keyfunc is provided.
+func NewHandler(
+	corsConfig *config.CORSConfig,
+	authConfig *config.AuthConfig,
+	keys keyfunc.Keyfunc,
+	llm LLMService,
+) *Handler {
 	return &Handler{
 		corsConfig: corsConfig,
+		authConfig: authConfig,
+		keys:       keys,
 		llm:        llm,
 	}
 }
@@ -44,6 +55,10 @@ func NewHandler(corsConfig *config.CORSConfig, llm LLMService) *Handler {
 func (h *Handler) RegisterRoutes(router gin.IRouter) {
 	api := router.Group("/api/v1")
 	api.Use(middleware.CORS(h.corsConfig))
+
+	if h.keys != nil {
+		api.Use(middleware.Auth(h.keys, h.authConfig))
+	}
 
 	api.POST("/chat", h.createChat)
 	api.PATCH("/chat/:id", h.updateChat)

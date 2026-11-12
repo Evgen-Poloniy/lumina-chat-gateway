@@ -31,7 +31,7 @@ func newTestRouter(service LLMService) *gin.Engine {
 
 	router := gin.New()
 	router.Use(middleware.ErrorHandler())
-	NewHandler(&config.CORSConfig{}, service).RegisterRoutes(router)
+	NewHandler(&config.CORSConfig{}, &config.AuthConfig{}, nil, service).RegisterRoutes(router)
 
 	return router
 }

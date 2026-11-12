@@ -2,6 +2,9 @@ package domain
 
 // Application error codes.
 const (
+	// Unauthorized indicates missing, malformed, or invalid authentication data.
+	Unauthorized = "UNAUTHORIZED"
+
 	// InvalidRequestBody indicates a malformed or missing request body.
 	InvalidRequestBody = "INVALID_REQUEST_BODY"
 

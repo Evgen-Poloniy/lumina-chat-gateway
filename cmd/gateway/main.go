@@ -17,6 +17,7 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/llm"
 	http_router "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/common"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 	v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/v1"
 )
 
@@ -51,9 +52,14 @@ func main() {
 	chatRepository := postgres.NewPostgresRepository(db)
 	llmService := llm.NewLLMService(chatRepository, &cfg.LLM)
 
+	jwks, err := middleware.InitKeyfunc(&cfg.Auth)
+	if err != nil {
+		logrus.Fatalf("error when creating JWKS keyfunc: %v", err)
+	}
+
 	router := http_router.NewRouter(
 		common.NewHandler(),
-		v1.NewHandler(&cfg.CORS, llmService),
+		v1.NewHandler(&cfg.CORS, &cfg.Auth, jwks, llmService),
 	)
 
 	server := http_server.NewServer(
