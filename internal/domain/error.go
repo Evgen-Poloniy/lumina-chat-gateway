@@ -9,12 +9,16 @@ var ErrChatNotFound = errors.New("chat not found")
 var (
 	// ErrMissingAuthorizationHeader indicates that the Authorization header is absent.
 	ErrMissingAuthorizationHeader = errors.New("authorization header is missing")
-
 	// ErrInvalidAuthorizationScheme indicates that the authorization scheme is not Bearer.
 	ErrInvalidAuthorizationScheme = errors.New("authorization header must use the Bearer scheme")
-
 	// ErrMissingAccessToken indicates that the access token is missing.
 	ErrMissingAccessToken = errors.New("access token is missing")
+	// ErrMissingAccessTokenSubject indicates that the access token has no subject claim.
+	ErrMissingAccessTokenSubject = errors.New("access token subject is missing")
+	// ErrInvalidAccessTokenSubject indicates that the access token subject is not a valid UUID.
+	ErrInvalidAccessTokenSubject = errors.New("access token subject is not a valid UUID")
+	// ErrMissingAccessTokenRoles indicates that the access token has no roles claim.
+	ErrMissingAccessTokenRoles = errors.New("access token roles are missing")
 )
 
 // AppError represents an application error with a machine-readable code,

@@ -4,15 +4,15 @@ import (
 	"net/http"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
 // createChatReq is the request body for creating a chat.
 type createChatReq struct {
-	UserID uuid.UUID `json:"user_id" binding:"required"`
-	Prompt string    `json:"prompt" binding:"required"`
-	Model  string    `json:"model" binding:"required"`
+	Prompt string `json:"prompt" binding:"required"`
+	Model  string `json:"model" binding:"required"`
 }
 
 // updateChatReq is the request body for updating a chat.
@@ -42,7 +42,7 @@ func (h *Handler) createChat(c *gin.Context) {
 	}
 
 	createChat := domain.CreateChat{
-		UserID: req.UserID,
+		UserID: middleware.MustGetUserID(c),
 		Prompt: req.Prompt,
 		Model:  req.Model,
 	}

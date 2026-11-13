@@ -8,6 +8,7 @@ import (
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/time/rate"
 
@@ -15,13 +16,8 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
 
-const (
-	// bearerScheme is the expected authorization scheme.
-	bearerScheme = "Bearer"
-
-	// claimsContextKey is the context key holding the verified JWT claims.
-	claimsContextKey = "claims"
-)
+// bearerScheme is the expected authorization scheme.
+const bearerScheme = "Bearer"
 
 // allowedSigningMethods restricts access tokens to asymmetric algorithms.
 var allowedSigningMethods = []string{
@@ -83,9 +79,52 @@ func Auth(keys keyfunc.Keyfunc, cfg *config.AuthConfig) gin.HandlerFunc {
 			return
 		}
 
-		c.Set(claimsContextKey, claims)
+		subject, ok := claims["sub"].(string)
+		if !ok || subject == "" {
+			_ = c.Error(domain.NewAppError(
+				domain.Unauthorized,
+				"unauthorized",
+				domain.ErrMissingAccessTokenSubject,
+			))
+			c.Abort()
+
+			return
+		}
+
+		userID, err := uuid.Parse(subject)
+		if err != nil {
+			_ = c.Error(domain.NewAppError(
+				domain.Unauthorized,
+				"unauthorized",
+				domain.ErrInvalidAccessTokenSubject,
+			))
+			c.Abort()
+
+			return
+		}
+
+		roles, ok := claims["roles"].([]any)
+		if !ok || len(roles) == 0 {
+			_ = c.Error(domain.NewAppError(
+				domain.Unauthorized,
+				"unauthorized",
+				domain.ErrMissingAccessTokenRoles,
+			))
+			c.Abort()
+
+			return
+		}
+
+		c.Set("user_id", userID)
+		c.Set("roles", roles)
+
 		c.Next()
 	}
+}
+
+// MustGetUserID returns the authenticated user ID from the request context.
+func MustGetUserID(c *gin.Context) uuid.UUID {
+	return c.MustGet("user_id").(uuid.UUID)
 }
 
 // bearerToken extracts the token from the Authorization header.

@@ -19,6 +19,9 @@ import (
 	mocks "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/v1/mocks"
 )
 
+// testUserID is the authenticated user ID set by the test middleware.
+var testUserID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+
 // errorResp is the error response body.
 type errorResp struct {
 	Code    string `json:"code"`
@@ -26,11 +29,16 @@ type errorResp struct {
 }
 
 // newTestRouter creates a router with the real handler and error middleware.
+// The user middleware simulates an authenticated request.
 func newTestRouter(service LLMService) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 
 	router := gin.New()
 	router.Use(middleware.ErrorHandler())
+	router.Use(func(c *gin.Context) {
+		c.Set("user_id", testUserID)
+		c.Next()
+	})
 	NewHandler(&config.CORSConfig{}, &config.AuthConfig{}, nil, service).RegisterRoutes(router)
 
 	return router
@@ -51,12 +59,9 @@ func assertErrorCode(t *testing.T, body []byte, wantCode string) {
 }
 
 func TestHandler_createChat(t *testing.T) {
-	var (
-		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
-		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
-	)
+	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 
-	validBody := `{"user_id":"` + userID.String() + `","prompt":"hello","model":"gpt-4o"}`
+	validBody := `{"prompt":"hello","model":"gpt-4o"}`
 
 	tests := []struct {
 		name       string
@@ -84,7 +89,7 @@ func TestHandler_createChat(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantChat: &chatResp{
 				ChatID:   chatID,
-				UserID:   userID,
+				UserID:   testUserID,
 				ChatName: "hello",
 				Model:    "gpt-4o",
 			},
@@ -97,7 +102,7 @@ func TestHandler_createChat(t *testing.T) {
 		},
 		{
 			name:       "malformed json",
-			body:       `{"user_id":`,
+			body:       `{"prompt":`,
 			wantStatus: http.StatusBadRequest,
 			wantCode:   domain.InvalidRequestBody,
 		},

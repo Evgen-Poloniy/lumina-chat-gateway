@@ -15,6 +15,7 @@ import (
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
@@ -118,8 +119,9 @@ func TestAuth_DefaultSigningAlgorithms(t *testing.T) {
 	auth, sign := newTestAuth(t, &config.AuthConfig{})
 
 	token := sign(jwt.MapClaims{
-		"sub": "user-1",
-		"exp": time.Now().Add(time.Hour).Unix(),
+		"sub":   "019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b",
+		"roles": []any{"user"},
+		"exp":   time.Now().Add(time.Hour).Unix(),
 	})
 
 	router := gin.New()
@@ -149,16 +151,53 @@ func TestAuth(t *testing.T) {
 	auth, sign := newTestAuth(t, cfg)
 
 	now := time.Now()
+	userID := uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
 
 	validClaims := jwt.MapClaims{
-		"sub": "user-1",
-		"exp": now.Add(time.Hour).Unix(),
+		"sub":   userID.String(),
+		"roles": []any{"user"},
+		"exp":   now.Add(time.Hour).Unix(),
 	}
 
 	expiredClaims := jwt.MapClaims{
-		"sub": "user-1",
-		"exp": now.Add(-time.Minute).Unix(),
+		"sub":   userID.String(),
+		"roles": []any{"user"},
+		"exp":   now.Add(-time.Minute).Unix(),
 	}
+
+	missingSubjectToken := sign(jwt.MapClaims{
+		"roles": []any{"user"},
+		"exp":   now.Add(time.Hour).Unix(),
+	})
+
+	invalidSubjectToken := sign(jwt.MapClaims{
+		"sub":   42,
+		"roles": []any{"user"},
+		"exp":   now.Add(time.Hour).Unix(),
+	})
+
+	nonUUIDSubjectToken := sign(jwt.MapClaims{
+		"sub":   "user-1",
+		"roles": []any{"user"},
+		"exp":   now.Add(time.Hour).Unix(),
+	})
+
+	missingRolesToken := sign(jwt.MapClaims{
+		"sub": "user-1",
+		"exp": now.Add(time.Hour).Unix(),
+	})
+
+	invalidRolesToken := sign(jwt.MapClaims{
+		"sub":   "user-1",
+		"roles": "user",
+		"exp":   now.Add(time.Hour).Unix(),
+	})
+
+	emptyRolesToken := sign(jwt.MapClaims{
+		"sub":   "user-1",
+		"roles": []any{},
+		"exp":   now.Add(time.Hour).Unix(),
+	})
 
 	hsToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, validClaims).
 		SignedString([]byte("secret"))
@@ -216,23 +255,59 @@ func TestAuth(t *testing.T) {
 			wantStatus: http.StatusUnauthorized,
 			wantCode:   domain.Unauthorized,
 		},
+		{
+			name:       "missing subject",
+			header:     "Bearer " + missingSubjectToken,
+			wantStatus: http.StatusUnauthorized,
+			wantCode:   domain.Unauthorized,
+		},
+		{
+			name:       "invalid subject",
+			header:     "Bearer " + invalidSubjectToken,
+			wantStatus: http.StatusUnauthorized,
+			wantCode:   domain.Unauthorized,
+		},
+		{
+			name:       "subject is not a uuid",
+			header:     "Bearer " + nonUUIDSubjectToken,
+			wantStatus: http.StatusUnauthorized,
+			wantCode:   domain.Unauthorized,
+		},
+		{
+			name:       "missing roles",
+			header:     "Bearer " + missingRolesToken,
+			wantStatus: http.StatusUnauthorized,
+			wantCode:   domain.Unauthorized,
+		},
+		{
+			name:       "invalid roles",
+			header:     "Bearer " + invalidRolesToken,
+			wantStatus: http.StatusUnauthorized,
+			wantCode:   domain.Unauthorized,
+		},
+		{
+			name:       "empty roles",
+			header:     "Bearer " + emptyRolesToken,
+			wantStatus: http.StatusUnauthorized,
+			wantCode:   domain.Unauthorized,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handlerCalled := false
-			var gotSubject any
+			var (
+				gotUserID any
+				gotRoles  any
+			)
 
 			router := gin.New()
 			router.Use(ErrorHandler(), auth)
 			router.GET("/test", func(c *gin.Context) {
 				handlerCalled = true
 
-				if claims, ok := c.Get(claimsContextKey); ok {
-					if mapClaims, ok := claims.(jwt.MapClaims); ok {
-						gotSubject = mapClaims["sub"]
-					}
-				}
+				gotUserID, _ = c.Get("user_id")
+				gotRoles, _ = c.Get("roles")
 
 				c.Status(http.StatusOK)
 			})
@@ -264,9 +339,27 @@ func TestAuth(t *testing.T) {
 				}
 			}
 
-			if tt.wantHandler && gotSubject != "user-1" {
-				t.Errorf("got subject %v, want %q", gotSubject, "user-1")
+			if tt.wantHandler {
+				if gotUserID != userID {
+					t.Errorf("got user id %v, want %v", gotUserID, userID)
+				}
+
+				roles, ok := gotRoles.([]any)
+				if !ok || len(roles) != 1 || roles[0] != "user" {
+					t.Errorf("got roles %v, want %v", gotRoles, []any{"user"})
+				}
 			}
 		})
+	}
+}
+
+func TestMustGetUserID(t *testing.T) {
+	userID := uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Set("user_id", userID)
+
+	if got := MustGetUserID(c); got != userID {
+		t.Errorf("got user id %v, want %v", got, userID)
 	}
 }
