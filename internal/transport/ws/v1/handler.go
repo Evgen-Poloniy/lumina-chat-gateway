@@ -38,11 +38,12 @@ type errorResponse struct {
 
 // Handler serves the v1 WebSocket API and registers connections in the hub.
 type Handler struct {
-	hub        *Hub
-	wsConfig   *config.WSConfig
-	authConfig *config.AuthConfig
-	keys       keyfunc.Keyfunc
-	upgrader   websocket.Upgrader
+	hub            *Hub
+	wsConfig       *config.WSConfig
+	authConfig     *config.AuthConfig
+	allowedOrigins []string
+	keys           keyfunc.Keyfunc
+	upgrader       websocket.Upgrader
 }
 
 // NewHandler creates a v1 WebSocket handler.
@@ -55,14 +56,15 @@ func NewHandler(
 	keys keyfunc.Keyfunc,
 ) *Handler {
 	return &Handler{
-		hub:        hub,
-		wsConfig:   wsConfig,
-		authConfig: authConfig,
-		keys:       keys,
+		hub:            hub,
+		wsConfig:       wsConfig,
+		authConfig:     authConfig,
+		allowedOrigins: corsConfig.AllowedOrigins,
+		keys:           keys,
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  wsConfig.ReadBufferSize,
 			WriteBufferSize: wsConfig.WriteBufferSize,
-			CheckOrigin:     checkOrigin(corsConfig.AllowedOrigin),
+			CheckOrigin:     checkOrigin(corsConfig.AllowedOrigins),
 		},
 	}
 }
@@ -90,6 +92,15 @@ func (h *Handler) Upgrade(c *gin.Context) {
 			domain.InvalidRequestBody,
 			"websocket upgrade required",
 		)
+
+		return
+	}
+
+	origin := c.Request.Header.Get("Origin")
+	if !middleware.IsAllowedOrigin(h.allowedOrigins, origin) {
+		logWarn(entry.WithField("origin", origin), "websocket origin not allowed")
+
+		writeError(c, http.StatusForbidden, domain.Forbidden, "origin not allowed")
 
 		return
 	}
@@ -284,14 +295,9 @@ func logError(entry *logrus.Entry, msg string) {
 	entry.Error(msg)
 }
 
-// checkOrigin allows non-browser clients and browsers from the configured origin.
-func checkOrigin(allowedOrigin string) func(*http.Request) bool {
+// checkOrigin allows non-browser clients and browsers from the allowed origins.
+func checkOrigin(allowedOrigins []string) func(*http.Request) bool {
 	return func(r *http.Request) bool {
-		origin := r.Header.Get("Origin")
-		if origin == "" || allowedOrigin == "" {
-			return true
-		}
-
-		return origin == allowedOrigin
+		return middleware.IsAllowedOrigin(allowedOrigins, r.Header.Get("Origin"))
 	}
 }

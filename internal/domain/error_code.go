@@ -4,6 +4,8 @@ package domain
 const (
 	// Unauthorized indicates missing, malformed, or invalid authentication data.
 	Unauthorized = "UNAUTHORIZED"
+	// Forbidden indicates that the request is not allowed from the current origin.
+	Forbidden = "FORBIDDEN"
 
 	// InvalidRequestBody indicates a malformed or missing request body.
 	InvalidRequestBody = "INVALID_REQUEST_BODY"

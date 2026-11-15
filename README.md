@@ -57,7 +57,7 @@ certificate.
 | `server`   | Host, port, timeouts, limits, TLS certificate and key files     |
 | `logger`   | Log level and format (`json` or `text`)                         |
 | `ws`       | WebSocket timeouts, buffer sizes, and max incoming message size |
-| `cors`     | Allowed origin, methods, headers, credentials, and max age      |
+| `cors`     | Allowed origins, methods, headers, credentials, and max age     |
 | `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |
 | `postgres` | Connection pool settings (max open/idle connections, lifetimes) |
 

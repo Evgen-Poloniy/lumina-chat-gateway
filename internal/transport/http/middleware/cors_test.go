@@ -15,7 +15,7 @@ func TestCORS(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	corsConfig := &config.CORSConfig{
-		AllowedOrigin:    "https://example.com",
+		AllowedOrigins:   []string{"https://example.com"},
 		AllowCredentials: true,
 		AllowedHeaders:   []string{"Content-Type", "Authorization"},
 		AllowedMethods:   []string{"GET", "POST"},
@@ -25,20 +25,49 @@ func TestCORS(t *testing.T) {
 	tests := []struct {
 		name        string
 		method      string
+		origin      string
 		wantStatus  int
 		wantHandler bool
+		wantAllow   string
 	}{
 		{
-			name:        "regular request",
+			name:        "allowed origin",
+			method:      http.MethodGet,
+			origin:      "https://example.com",
+			wantStatus:  http.StatusOK,
+			wantHandler: true,
+			wantAllow:   "https://example.com",
+		},
+		{
+			name:        "disallowed origin",
+			method:      http.MethodGet,
+			origin:      "https://evil.example",
+			wantStatus:  http.StatusOK,
+			wantHandler: true,
+			wantAllow:   "",
+		},
+		{
+			name:        "no origin",
 			method:      http.MethodGet,
 			wantStatus:  http.StatusOK,
 			wantHandler: true,
+			wantAllow:   "",
 		},
 		{
-			name:        "preflight request",
+			name:        "preflight allowed origin",
 			method:      http.MethodOptions,
+			origin:      "https://example.com",
 			wantStatus:  http.StatusNoContent,
 			wantHandler: false,
+			wantAllow:   "https://example.com",
+		},
+		{
+			name:        "preflight disallowed origin",
+			method:      http.MethodOptions,
+			origin:      "https://evil.example",
+			wantStatus:  http.StatusNoContent,
+			wantHandler: false,
+			wantAllow:   "",
 		},
 	}
 
@@ -53,8 +82,13 @@ func TestCORS(t *testing.T) {
 				c.Status(http.StatusOK)
 			})
 
+			req := httptest.NewRequest(tt.method, "/test", nil)
+			if tt.origin != "" {
+				req.Header.Set("Origin", tt.origin)
+			}
+
 			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, httptest.NewRequest(tt.method, "/test", nil))
+			router.ServeHTTP(rec, req)
 
 			if rec.Code != tt.wantStatus {
 				t.Errorf("got status %d, want %d", rec.Code, tt.wantStatus)
@@ -64,8 +98,19 @@ func TestCORS(t *testing.T) {
 				t.Errorf("got handler called %t, want %t", handlerCalled, tt.wantHandler)
 			}
 
+			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != tt.wantAllow {
+				t.Errorf("got Access-Control-Allow-Origin %q, want %q", got, tt.wantAllow)
+			}
+
+			if got := rec.Header().Get("Vary"); got != "Origin" {
+				t.Errorf("got Vary %q, want %q", got, "Origin")
+			}
+
+			if tt.wantAllow == "" {
+				return
+			}
+
 			headers := map[string]string{
-				"Access-Control-Allow-Origin":      corsConfig.AllowedOrigin,
 				"Access-Control-Allow-Credentials": "true",
 				"Access-Control-Allow-Headers":     "Content-Type, Authorization",
 				"Access-Control-Allow-Methods":     "GET, POST",

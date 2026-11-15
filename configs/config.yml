@@ -43,7 +43,8 @@ redis:
   channel: "events:llm"
 
 cors:
-  allowed_origin: http://localhost:8080
+  allowed_origins:
+    - http://localhost:8080
   allow_credentials: true
   allowed_headers:
     - Content-Type

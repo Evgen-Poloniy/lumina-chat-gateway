@@ -113,7 +113,7 @@ func (c RedisConfig) Addr() string {
 
 // CORSConfig represents the cross-origin resource sharing policy.
 type CORSConfig struct {
-	AllowedOrigin    string        `yaml:"allowed_origin"`
+	AllowedOrigins   []string      `yaml:"allowed_origins" validate:"required,min=1,dive,required"`
 	AllowedMethods   []string      `yaml:"allowed_methods"`
 	AllowedHeaders   []string      `yaml:"allowed_headers"`
 	AllowCredentials bool          `yaml:"allow_credentials"`
@@ -147,6 +147,10 @@ func LoadConfig(path string) (*Config, error) {
 
 	if err := validate.Struct(cfg.WS); err != nil {
 		return nil, fmt.Errorf("invalid ws config: %w", err)
+	}
+
+	if err := validate.Struct(cfg.CORS); err != nil {
+		return nil, fmt.Errorf("invalid cors config: %w", err)
 	}
 
 	if err := validate.Struct(cfg.LLM); err != nil {
