@@ -6,12 +6,20 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"
 )
 
-// Logging logs every HTTP request.
+// Logging logs every HTTP request except WebSocket upgrades.
+// WebSocket connections are long-lived and are logged by the WebSocket handlers themselves.
 func Logging() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if websocket.IsWebSocketUpgrade(c.Request) {
+			c.Next()
+
+			return
+		}
+
 		requestID := uuid.NewString()
 
 		start := time.Now()

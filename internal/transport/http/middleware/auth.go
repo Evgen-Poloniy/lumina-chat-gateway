@@ -19,8 +19,8 @@ import (
 // bearerScheme is the expected authorization scheme.
 const bearerScheme = "Bearer"
 
-// allowedSigningMethods restricts access tokens to asymmetric algorithms.
-var allowedSigningMethods = []string{
+// AllowedSigningMethods restricts access tokens to asymmetric algorithms.
+var AllowedSigningMethods = []string{
 	"RS256", "RS384", "RS512",
 	"ES256", "ES384", "ES512",
 	"PS256", "PS384", "PS512",
@@ -64,7 +64,7 @@ func Auth(keys keyfunc.Keyfunc, cfg *config.AuthConfig) gin.HandlerFunc {
 
 		methods := cfg.SigningAlgorithms
 		if len(methods) == 0 {
-			methods = allowedSigningMethods
+			methods = AllowedSigningMethods
 		}
 
 		options := []jwt.ParserOption{

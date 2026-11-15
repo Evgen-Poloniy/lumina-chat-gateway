@@ -19,6 +19,7 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/common"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 	v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/v1"
+	ws_v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/ws/v1"
 )
 
 func main() {
@@ -57,9 +58,12 @@ func main() {
 		logrus.Fatalf("error when creating JWKS keyfunc: %v", err)
 	}
 
+	wsHub := ws_v1.NewHub()
+
 	router := http_router.NewRouter(
 		common.NewHandler(),
 		v1.NewHandler(&cfg.CORS, &cfg.Auth, jwks, llmService),
+		ws_v1.NewHandler(wsHub, &cfg.CORS, &cfg.Auth, jwks),
 	)
 
 	server := http_server.NewServer(
