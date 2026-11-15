@@ -13,7 +13,9 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/logs"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/postgres"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/redis"
 	http_server "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/server/http"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/event"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/llm"
 	http_router "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/common"
@@ -58,12 +60,33 @@ func main() {
 		logrus.Fatalf("error when creating JWKS keyfunc: %v", err)
 	}
 
+	redisClient, err := redis.NewClient(ctx, &cfg.Redis)
+	if err != nil {
+		logrus.Fatalf("error when creating redis client: %v", err)
+	}
+
+	defer func() {
+		if err := redisClient.Close(); err != nil {
+			logrus.Errorf("error when closing redis client: %v", err)
+		}
+	}()
+
+	subscriber := redis.NewSubscriber(redisClient, cfg.Redis.Channel)
+	eventService := event.NewEventService(ctx, subscriber)
 	wsHub := ws_v1.NewHub()
+
+	go func() {
+		if err := eventService.Run(ctx, wsHub); err != nil {
+			logrus.Errorf("event service stopped: %v", err)
+
+			stop()
+		}
+	}()
 
 	router := http_router.NewRouter(
 		common.NewHandler(),
 		v1.NewHandler(&cfg.CORS, &cfg.Auth, jwks, llmService),
-		ws_v1.NewHandler(wsHub, &cfg.CORS, &cfg.Auth, jwks),
+		ws_v1.NewHandler(wsHub, &cfg.WS, &cfg.CORS, &cfg.Auth, jwks),
 	)
 
 	server := http_server.NewServer(

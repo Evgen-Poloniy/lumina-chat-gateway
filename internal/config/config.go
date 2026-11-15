@@ -29,6 +29,15 @@ type ServerConfig struct {
 	IdleTimeout             time.Duration `yaml:"idle_timeout" env-default:"60s"`
 }
 
+// WSConfig represents the WebSocket transport configuration.
+type WSConfig struct {
+	AuthTimeout     time.Duration `yaml:"auth_timeout" env-default:"10s" validate:"gt=0"`
+	WriteTimeout    time.Duration `yaml:"write_timeout" env-default:"10s" validate:"gt=0"`
+	ReadBufferSize  int           `yaml:"read_buffer_size" env-default:"1024" validate:"gt=0"`
+	WriteBufferSize int           `yaml:"write_buffer_size" env-default:"1024" validate:"gt=0"`
+	MaxMessageSize  int64         `yaml:"max_message_size" env-default:"4096" validate:"gt=0"`
+}
+
 // LoggerConfig represents the logging configuration.
 type LoggerConfig struct {
 	Level  string `yaml:"level" env-default:"info" validate:"oneof=trace debug info warn error panic fatal"`
@@ -88,6 +97,20 @@ func (c PostgresConfig) DSN() string {
 	return u.String()
 }
 
+// RedisConfig represents the Redis Pub/Sub configuration.
+type RedisConfig struct {
+	Host     string `env:"REDIS_HOST" env-required:"true"`
+	Port     string `env:"REDIS_PORT" env-required:"true"`
+	Password string `env:"REDIS_PASSWORD"`
+	DB       int    `yaml:"db" env:"REDIS_DB" env-default:"0"`
+	Channel  string `yaml:"channel" env:"REDIS_EVENT_CHANNEL" env-default:"events:llm" validate:"required"`
+}
+
+// Addr returns the Redis host:port address.
+func (c RedisConfig) Addr() string {
+	return net.JoinHostPort(c.Host, c.Port)
+}
+
 // CORSConfig represents the cross-origin resource sharing policy.
 type CORSConfig struct {
 	AllowedOrigin    string        `yaml:"allowed_origin"`
@@ -101,10 +124,12 @@ type CORSConfig struct {
 type Config struct {
 	Server   ServerConfig   `yaml:"server"`
 	Logger   LoggerConfig   `yaml:"logger"`
+	WS       WSConfig       `yaml:"ws"`
 	CORS     CORSConfig     `yaml:"cors"`
 	Auth     AuthConfig     `yaml:"auth"`
 	LLM      LLMConfig      `yaml:"llm"`
 	Postgres PostgresConfig `yaml:"postgres"`
+	Redis    RedisConfig    `yaml:"redis"`
 }
 
 // LoadConfig loads the configuration from the given path.
@@ -120,12 +145,20 @@ func LoadConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("invalid logger config: %w", err)
 	}
 
+	if err := validate.Struct(cfg.WS); err != nil {
+		return nil, fmt.Errorf("invalid ws config: %w", err)
+	}
+
 	if err := validate.Struct(cfg.LLM); err != nil {
 		return nil, fmt.Errorf("invalid llm config: %w", err)
 	}
 
 	if err := validate.Struct(cfg.Postgres); err != nil {
 		return nil, fmt.Errorf("invalid postgres config: %w", err)
+	}
+
+	if err := validate.Struct(cfg.Redis); err != nil {
+		return nil, fmt.Errorf("invalid redis config: %w", err)
 	}
 
 	return &cfg, nil

@@ -56,6 +56,7 @@ certificate.
 |------------|-----------------------------------------------------------------|
 | `server`   | Host, port, timeouts, limits, TLS certificate and key files     |
 | `logger`   | Log level and format (`json` or `text`)                         |
+| `ws`       | WebSocket timeouts, buffer sizes, and max incoming message size |
 | `cors`     | Allowed origin, methods, headers, credentials, and max age      |
 | `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |
 | `postgres` | Connection pool settings (max open/idle connections, lifetimes) |
@@ -107,9 +108,12 @@ Target request lifecycle:
 2. Client sends a prompt via the `POST` REST endpoint.
 3. Gateway publishes a **request event** to the Kafka topic `llm.requests`.
 4. An external LLM worker consumes the event and publishes **response events**
-   to the Redis channel `events:user:<userID>`.
-5. Gateway subscribes to that channel, decodes each event, and pushes it to the
-   client over WebSocket.
+   to the single Redis Pub/Sub channel `events:llm` (configurable via
+   `redis.channel` / `REDIS_EVENT_CHANNEL`).
+5. Every gateway instance subscribes to that shared channel, decodes each flat
+   JSON event, routes it by `user_id`, and pushes it to that user's WebSocket
+   connection. Events for users without an active connection are silently
+   dropped.
 
 ## Architecture
 

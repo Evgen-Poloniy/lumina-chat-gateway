@@ -3,7 +3,9 @@
 1. Client connects to server by websocket;
 2. Client sends a prompt via `POST` REST endpoint;
 3. Gateway produces a **request event** to Kafka topic `llm.requests`;
-4. An external LLM worker consumes the event and publishes **response events**;
-   to Redis channel `events:user:<userID>`;
-5. Gateway subscribes to that channel, decodes each event, and pushes it to
-   the client over WebSocket.
+4. An external LLM worker consumes the event and publishes **response events**
+   to the single Redis Pub/Sub channel `events:llm` (configurable via
+   `redis.channel` / `REDIS_EVENT_CHANNEL`);
+5. Every gateway instance subscribes to that shared channel, decodes each flat
+   JSON event, routes it by `user_id`, and pushes it to that user's WebSocket
+   connection. Events for users without an active connection are silently dropped.

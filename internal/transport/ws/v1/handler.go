@@ -20,17 +20,9 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 )
 
-const (
-	// authTimeout is the time a new connection has to send the access token.
-	authTimeout = 10 * time.Second
-	// writeTimeout is the maximum duration of a single write.
-	writeTimeout = 10 * time.Second
-	// maxMessageSize is the maximum size of an incoming message in bytes.
-	maxMessageSize = 4096
-	// unauthorizedCloseCode is an application-specific WebSocket close code
-	// indicating failed authentication.
-	unauthorizedCloseCode = 4401
-)
+// unauthorizedCloseCode is an application-specific WebSocket close code
+// indicating failed authentication.
+const unauthorizedCloseCode = 4401
 
 // authRequest is the first message a client sends after connecting.
 type authRequest struct {
@@ -46,8 +38,8 @@ type errorResponse struct {
 
 // Handler serves the v1 WebSocket API and registers connections in the hub.
 type Handler struct {
-	hub *Hub
-
+	hub        *Hub
+	wsConfig   *config.WSConfig
 	authConfig *config.AuthConfig
 	keys       keyfunc.Keyfunc
 	upgrader   websocket.Upgrader
@@ -57,17 +49,19 @@ type Handler struct {
 // Authentication is performed with the access token sent in the first WebSocket message.
 func NewHandler(
 	hub *Hub,
+	wsConfig *config.WSConfig,
 	corsConfig *config.CORSConfig,
 	authConfig *config.AuthConfig,
 	keys keyfunc.Keyfunc,
 ) *Handler {
 	return &Handler{
 		hub:        hub,
+		wsConfig:   wsConfig,
 		authConfig: authConfig,
 		keys:       keys,
 		upgrader: websocket.Upgrader{
-			ReadBufferSize:  1024,
-			WriteBufferSize: 1024,
+			ReadBufferSize:  wsConfig.ReadBufferSize,
+			WriteBufferSize: wsConfig.WriteBufferSize,
 			CheckOrigin:     checkOrigin(corsConfig.AllowedOrigin),
 		},
 	}
@@ -118,26 +112,11 @@ func (h *Handler) Upgrade(c *gin.Context) {
 
 	userEntry := entry.WithField("user_id", userID.String())
 
-	if !h.hub.Add(userID, conn) {
-		logWarn(
-			userEntry.WithField("close_code", websocket.ClosePolicyViolation),
-			"websocket client already connected",
-		)
+	client := h.hub.Add(userID, conn)
 
-		_ = conn.WriteControl(
-			websocket.CloseMessage,
-			websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "already connected"),
-			time.Now().Add(writeTimeout),
-		)
-		_ = conn.Close()
+	defer h.hub.Remove(userID, client)
 
-		return
-	}
-
-	defer func() {
-		h.hub.Remove(userID, conn)
-		_ = conn.Close()
-	}()
+	go h.writeEvents(userEntry, client)
 
 	logInfo(userEntry, "websocket client connected")
 
@@ -146,9 +125,32 @@ func (h *Handler) Upgrade(c *gin.Context) {
 	logInfo(userEntry, "websocket client disconnected")
 }
 
+// writeEvents sends queued events to the client until the connection is closed.
+func (h *Handler) writeEvents(entry *logrus.Entry, client *client) {
+	for {
+		select {
+		case <-client.ctx.Done():
+			return
+		case payload := <-client.send:
+			client.mu.Lock()
+			_ = client.conn.SetWriteDeadline(time.Now().Add(h.wsConfig.WriteTimeout))
+			err := client.conn.WriteMessage(websocket.TextMessage, payload)
+			client.mu.Unlock()
+
+			if err != nil {
+				logError(entry, fmt.Sprintf("failed to write websocket event: %v", err))
+
+				client.stop()
+
+				return
+			}
+		}
+	}
+}
+
 // authenticate reads the first client message and validates the access token from it.
 func (h *Handler) authenticate(conn *websocket.Conn) (uuid.UUID, error) {
-	if err := conn.SetReadDeadline(time.Now().Add(authTimeout)); err != nil {
+	if err := conn.SetReadDeadline(time.Now().Add(h.wsConfig.AuthTimeout)); err != nil {
 		return uuid.Nil, fmt.Errorf("set authentication deadline: %w", err)
 	}
 
@@ -208,7 +210,7 @@ func (h *Handler) validateToken(rawToken string) (uuid.UUID, error) {
 
 // listen reads messages from the client until the connection is closed.
 func (h *Handler) listen(entry *logrus.Entry, conn *websocket.Conn) {
-	conn.SetReadLimit(maxMessageSize)
+	conn.SetReadLimit(h.wsConfig.MaxMessageSize)
 
 	for {
 		_, _, err := conn.ReadMessage()
@@ -242,14 +244,14 @@ func (h *Handler) reject(conn *websocket.Conn) {
 		Message: "unauthorized",
 	})
 	if err == nil {
-		_ = conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+		_ = conn.SetWriteDeadline(time.Now().Add(h.wsConfig.WriteTimeout))
 		_ = conn.WriteMessage(websocket.TextMessage, payload)
 	}
 
 	_ = conn.WriteControl(
 		websocket.CloseMessage,
 		websocket.FormatCloseMessage(unauthorizedCloseCode, "unauthorized"),
-		time.Now().Add(writeTimeout),
+		time.Now().Add(h.wsConfig.WriteTimeout),
 	)
 	_ = conn.Close()
 }
