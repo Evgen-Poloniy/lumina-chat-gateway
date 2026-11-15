@@ -111,11 +111,17 @@ func main() {
 	<-ctx.Done()
 
 	// Graceful shutdown.
-	ctx, cancel := context.WithTimeout(
+	shutdownCtx, cancel := context.WithTimeout(
 		context.Background(),
 		cfg.Server.TimeForGracefulShutdown,
 	)
 	defer cancel()
+
+	wsHub.Close()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		logrus.Errorf("error when shutting down http server: %v", err)
+	}
 
 	logrus.Info("http server stopped")
 }
