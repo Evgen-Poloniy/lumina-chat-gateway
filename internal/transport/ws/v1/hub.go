@@ -94,6 +94,24 @@ func (h *Hub) Remove(userID uuid.UUID, c *client) {
 	c.stop()
 }
 
+// Close closes all active client connections.
+func (h *Hub) Close() {
+	h.mu.Lock()
+
+	clients := make([]*client, 0, len(h.clients))
+	for userID, c := range h.clients {
+		delete(h.clients, userID)
+
+		clients = append(clients, c)
+	}
+
+	h.mu.Unlock()
+
+	for _, c := range clients {
+		c.stop()
+	}
+}
+
 // Send queues the event for the active connection of the event's user.
 // It returns domain.ErrClientNotConnected when the user is offline and
 // domain.ErrClientSendQueueFull when the client does not keep up.
@@ -118,9 +136,17 @@ func (h *Hub) Send(event domain.LLMEvent) error {
 	select {
 	case <-c.ctx.Done():
 		return domain.ErrClientNotConnected
+	default:
+	}
+
+	select {
 	case c.send <- payload:
 		return nil
 	default:
+		// The client does not keep up with the event stream: disconnect it
+		// so that it can reconnect with an empty queue.
+		h.Remove(event.UserID, c)
+
 		return domain.ErrClientSendQueueFull
 	}
 }
