@@ -53,40 +53,46 @@ func main() {
 		}
 	}()
 
-	chatRepository := postgres.NewPostgresRepository(db)
-
-	kafkaClient, err := kafka.NewClient(&cfg.Kafka)
+	kafkaClient, err := kafka.NewClient(
+		&cfg.Kafka,
+		kafka.WithSecurityProtocol(cfg.Kafka.SecurityProtocol),
+		kafka.WithSASLMechanism(cfg.Kafka.SASLMechanism),
+		kafka.WithSASLUsername(cfg.Kafka.SASLUsername),
+		kafka.WithSASLPassword(cfg.Kafka.SASLPassword),
+	)
 	if err != nil {
 		logrus.Fatalf("error when creating kafka client: %v", err)
 	}
-
-	kafkaRepository := kafka.NewKafkaRepository(kafkaClient)
-
 	defer func() {
 		if err := kafkaClient.Close(); err != nil {
 			logrus.Errorf("error when closing kafka client: %v", err)
 		}
 	}()
 
-	llmService := llm.NewLLMService(chatRepository, kafkaRepository, &cfg.LLM)
-
-	jwks, err := middleware.InitKeyfunc(&cfg.Auth)
-	if err != nil {
-		logrus.Fatalf("error when creating JWKS keyfunc: %v", err)
-	}
-
-	redisClient, err := redis.NewClient(ctx, &cfg.Redis)
+	redisClient, err := redis.NewClient(
+		ctx,
+		&cfg.Redis,
+		redis.WithAddr(cfg.Redis.Host, cfg.Redis.Port),
+		redis.WithPassword(cfg.Redis.Password),
+		redis.WithDB(cfg.Redis.DB),
+		redis.WithDialTimeout(cfg.Redis.DialTimeout),
+		redis.WithReadTimeout(cfg.Redis.ReadTimeout),
+		redis.WithWriteTimeout(cfg.Redis.WriteTimeout),
+	)
 	if err != nil {
 		logrus.Fatalf("error when creating redis client: %v", err)
 	}
-
 	defer func() {
 		if err := redisClient.Close(); err != nil {
 			logrus.Errorf("error when closing redis client: %v", err)
 		}
 	}()
 
+	chatRepository := postgres.NewPostgresRepository(db)
+	kafkaRepository := kafka.NewKafkaRepository(kafkaClient)
 	subscriber := redis.NewSubscriber(redisClient, cfg.Redis.Channel)
+
+	llmService := llm.NewLLMService(chatRepository, kafkaRepository, &cfg.LLM)
 	eventService := event.NewEventService(ctx, subscriber)
 	wsHub := ws_v1.NewHub()
 
@@ -97,6 +103,11 @@ func main() {
 			stop()
 		}
 	}()
+
+	jwks, err := middleware.InitKeyfunc(&cfg.Auth)
+	if err != nil {
+		logrus.Fatalf("error when creating JWKS keyfunc: %v", err)
+	}
 
 	router := http_router.NewRouter(
 		common.NewHandler(),

@@ -11,7 +11,7 @@ import (
 
 // NewPostgreSQL opens a PostgreSQL connection pool and verifies connectivity.
 func NewPostgreSQL(ctx context.Context, dsn string, opts ...Option) (*sqlx.DB, error) {
-	options := &options{
+	options := &Options{
 		maxOpenConns:        25,
 		maxIdleConns:        25,
 		connMaxLifetime:     5 * time.Minute,

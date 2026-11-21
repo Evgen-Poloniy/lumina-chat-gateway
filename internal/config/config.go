@@ -75,10 +75,10 @@ type PostgresConfig struct {
 	Password            string        `env:"DB_PASSWORD" validate:"required"`
 	DBName              string        `env:"DB_NAME" validate:"required"`
 	SSLMode             string        `env:"SSL_MODE" validate:"required,oneof=disable require"`
-	MaxOpenConns        int           `yaml:"max_open_conns" env-default:"25"`
-	MaxIdleConns        int           `yaml:"max_idle_conns" env-default:"25"`
-	ConnMaxLifetime     time.Duration `yaml:"conn_max_lifetime" env-default:"5m"`
-	ConnMaxIdleLifetime time.Duration `yaml:"conn_max_idle_lifetime" env-default:"2m"`
+	MaxOpenConns        int           `yaml:"max_open_conns" env:"DB_MAX_OPEN_CONNS" env-default:"25"`
+	MaxIdleConns        int           `yaml:"max_idle_conns" env:"DB_MAX_IDLE_CONNS" env-default:"25"`
+	ConnMaxLifetime     time.Duration `yaml:"conn_max_lifetime" env:"DB_CONN_MAX_LIFETIME" env-default:"5m"`
+	ConnMaxIdleLifetime time.Duration `yaml:"conn_max_idle_lifetime" env:"DB_CONN_MAX_IDLE_LIFETIME" env-default:"2m"`
 }
 
 // DSN returns the PostgreSQL connection string.
@@ -99,11 +99,14 @@ func (c PostgresConfig) DSN() string {
 
 // RedisConfig represents the Redis Pub/Sub configuration.
 type RedisConfig struct {
-	Host     string `env:"REDIS_HOST" env-required:"true"`
-	Port     string `env:"REDIS_PORT" env-required:"true"`
-	Password string `env:"REDIS_PASSWORD"`
-	DB       int    `yaml:"db" env:"REDIS_DB" env-default:"0"`
-	Channel  string `yaml:"channel" env:"REDIS_EVENT_CHANNEL" env-default:"events:llm" validate:"required"`
+	Host         string        `env:"REDIS_HOST" env-required:"true"`
+	Port         string        `env:"REDIS_PORT" env-required:"true"`
+	Password     string        `env:"REDIS_PASSWORD"`
+	DB           int           `yaml:"db" env:"REDIS_DB" env-default:"0"`
+	Channel      string        `yaml:"channel" env:"REDIS_EVENT_CHANNEL" env-default:"events:llm" validate:"required"`
+	DialTimeout  time.Duration `yaml:"dial_timeout" env:"REDIS_DIAL_TIMEOUT" env-default:"5s" validate:"gt=0"`
+	ReadTimeout  time.Duration `yaml:"read_timeout" env:"REDIS_READ_TIMEOUT" env-default:"3s" validate:"gt=0"`
+	WriteTimeout time.Duration `yaml:"write_timeout" env:"REDIS_WRITE_TIMEOUT" env-default:"3s" validate:"gt=0"`
 }
 
 // Addr returns the Redis host:port address.
@@ -113,13 +116,13 @@ func (c RedisConfig) Addr() string {
 
 // KafkaConfig represents the Kafka producer configuration.
 type KafkaConfig struct {
-	Brokers      []string      `yaml:"brokers" env:"KAFKA_BROKERS" env-required:"true" validate:"required,min=1,dive,required"`
+	Brokers      []string      `yaml:"brokers" env:"KAFKA_BOOTSTRAP_SERVERS" env-required:"true" validate:"required,min=1,dive,required"`
 	Topic        string        `yaml:"topic" env:"KAFKA_REQUEST_TOPIC" env-default:"llm.requests" validate:"required"`
 	ClientID     string        `yaml:"client_id" env:"KAFKA_CLIENT_ID" env-default:"lumina-gateway"`
-	MaxAttempts  int           `yaml:"max_attempts" env-default:"3" validate:"gt=0"`
-	BatchSize    int           `yaml:"batch_size" env-default:"100" validate:"gt=0"`
-	BatchTimeout time.Duration `yaml:"batch_timeout" env-default:"10ms" validate:"gt=0"`
-	WriteTimeout time.Duration `yaml:"write_timeout" env-default:"10s" validate:"gt=0"`
+	MaxAttempts  int           `yaml:"max_attempts" env:"KAFKA_MAX_ATTEMPTS" env-default:"3" validate:"gt=0"`
+	BatchSize    int           `yaml:"batch_size" env:"KAFKA_BATCH_SIZE" env-default:"100" validate:"gt=0"`
+	BatchTimeout time.Duration `yaml:"batch_timeout" env:"KAFKA_BATCH_TIMEOUT" env-default:"10ms" validate:"gt=0"`
+	WriteTimeout time.Duration `yaml:"write_timeout" env:"KAFKA_WRITE_TIMEOUT" env-default:"10s" validate:"gt=0"`
 
 	// SecurityProtocol is the connection security protocol.
 	SecurityProtocol string `yaml:"security_protocol" env:"KAFKA_SECURITY_PROTOCOL" env-default:"PLAINTEXT" validate:"oneof=PLAINTEXT SSL SASL_PLAINTEXT SASL_SSL"`
@@ -127,8 +130,8 @@ type KafkaConfig struct {
 	// SASLMechanism is the SASL authentication mechanism.
 	// It is required for the SASL security protocols.
 	SASLMechanism string `yaml:"sasl_mechanism" env:"KAFKA_SASL_MECHANISM" validate:"omitempty,oneof=PLAIN SCRAM-SHA-256 SCRAM-SHA-512"`
-	SASLUsername  string `yaml:"sasl_username" env:"KAFKA_SASL_USERNAME"`
-	SASLPassword  string `yaml:"sasl_password" env:"KAFKA_SASL_PASSWORD"`
+	SASLUsername  string `yaml:"sasl_username" env:"KAFKA_USER"`
+	SASLPassword  string `yaml:"sasl_password" env:"KAFKA_PASSWORD"`
 }
 
 // CORSConfig represents the cross-origin resource sharing policy.

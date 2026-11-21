@@ -67,10 +67,21 @@ Required environment variables: `API_HOST`, `API_PORT`, `API_KEY`,
 `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SSL_MODE`.
 `CHAT_NAME_MAX_LENGTH` can override the chat name limit.
 
+Redis settings can be overridden with `REDIS_HOST`, `REDIS_PORT`,
+`REDIS_PASSWORD`, `REDIS_DB`, `REDIS_EVENT_CHANNEL`, `REDIS_DIAL_TIMEOUT`,
+`REDIS_READ_TIMEOUT` and `REDIS_WRITE_TIMEOUT`.
+
+PostgreSQL pool settings can be overridden with `DB_MAX_OPEN_CONNS`,
+`DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME` and `DB_CONN_MAX_IDLE_LIFETIME`.
+
+Kafka producer settings can be overridden with `KAFKA_BOOTSTRAP_SERVERS`,
+`KAFKA_REQUEST_TOPIC`, `KAFKA_CLIENT_ID`, `KAFKA_MAX_ATTEMPTS`,
+`KAFKA_BATCH_SIZE`, `KAFKA_BATCH_TIMEOUT` and `KAFKA_WRITE_TIMEOUT`.
+
 Kafka security is configured with `KAFKA_SECURITY_PROTOCOL` (`PLAINTEXT`, `SSL`,
 `SASL_PLAINTEXT` or `SASL_SSL`) and, for SASL protocols, `KAFKA_SASL_MECHANISM`
-(`PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512`) plus `KAFKA_SASL_USERNAME` and
-`KAFKA_SASL_PASSWORD`.
+(`PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512`) plus `KAFKA_USER` and
+`KAFKA_PASSWORD`.
 
 ## Endpoints
 

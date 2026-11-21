@@ -11,11 +11,28 @@ import (
 )
 
 // NewClient creates a Redis client and verifies connectivity.
-func NewClient(ctx context.Context, cfg *config.RedisConfig) (*redis.Client, error) {
+// The options override the settings taken from the application configuration.
+func NewClient(ctx context.Context, cfg *config.RedisConfig, opts ...Option) (*redis.Client, error) {
+	options := &Options{
+		addr:         cfg.Addr(),
+		password:     cfg.Password,
+		db:           cfg.DB,
+		dialTimeout:  cfg.DialTimeout,
+		readTimeout:  cfg.ReadTimeout,
+		writeTimeout: cfg.WriteTimeout,
+	}
+
+	for _, opt := range opts {
+		opt(options)
+	}
+
 	client := redis.NewClient(&redis.Options{
-		Addr:     cfg.Addr(),
-		Password: cfg.Password,
-		DB:       cfg.DB,
+		Addr:         options.addr,
+		Password:     options.password,
+		DB:           options.db,
+		DialTimeout:  options.dialTimeout,
+		ReadTimeout:  options.readTimeout,
+		WriteTimeout: options.writeTimeout,
 	})
 
 	if err := client.Ping(ctx).Err(); err != nil {
