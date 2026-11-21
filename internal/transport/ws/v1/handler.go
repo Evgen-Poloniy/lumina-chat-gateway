@@ -142,7 +142,11 @@ func (h *Handler) writeEvents(entry *logrus.Entry, client *client) {
 		select {
 		case <-client.ctx.Done():
 			return
-		case payload := <-client.send:
+		case payload, ok := <-client.send:
+			if !ok {
+				return
+			}
+
 			client.mu.Lock()
 			_ = client.conn.SetWriteDeadline(time.Now().Add(h.wsConfig.WriteTimeout))
 			err := client.conn.WriteMessage(websocket.TextMessage, payload)

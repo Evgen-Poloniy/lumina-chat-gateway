@@ -32,7 +32,7 @@ func forward(sender Sender, event domain.LLMEvent) {
 		"chat_id": event.ChatID,
 	})
 
-	if err := sender.Send(event); err != nil {
+	if err := sender.Send(entry, event); err != nil {
 		entry.WithError(err).Error("failed to forward llm event")
 	}
 }

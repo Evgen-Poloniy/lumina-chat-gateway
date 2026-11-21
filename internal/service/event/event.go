@@ -4,6 +4,8 @@ package event
 import (
 	"context"
 
+	"github.com/sirupsen/logrus"
+
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
 
@@ -19,8 +21,9 @@ type Subscriber interface {
 
 // Sender delivers LLM events to connected WebSocket clients.
 type Sender interface {
-	// Send delivers the event to the target client.
-	Send(event domain.LLMEvent) error
+	// Send delivers the event to the target clients.
+	// The entry is used to report clients disconnected while sending.
+	Send(entry *logrus.Entry, event domain.LLMEvent) error
 }
 
 // EventService provides LLM events from a single broker subscription.

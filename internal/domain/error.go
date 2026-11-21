@@ -15,8 +15,9 @@ var (
 	ErrRedisSubscriptionClosed = errors.New("redis subscription channel closed")
 	// ErrClientNotConnected indicates that the user has no active WebSocket connection.
 	ErrClientNotConnected = errors.New("client is not connected")
-	// ErrClientSendQueueFull indicates that the client's send queue is full.
-	ErrClientSendQueueFull = errors.New("client send queue is full")
+	// ErrClientDisconnected indicates that the client did not keep up with
+	// the event stream and was disconnected.
+	ErrClientDisconnected = errors.New("client disconnected")
 )
 
 // Authentication errors.

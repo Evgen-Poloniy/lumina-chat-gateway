@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/sirupsen/logrus"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
@@ -32,18 +33,6 @@ type client struct {
 	cancel context.CancelFunc
 }
 
-// newClient creates a client for the connection.
-func newClient(conn *websocket.Conn) *client {
-	ctx, cancel := context.WithCancel(context.Background())
-
-	return &client{
-		conn:   conn,
-		send:   make(chan []byte, sendQueueSize),
-		ctx:    ctx,
-		cancel: cancel,
-	}
-}
-
 // stop signals the writer goroutine to exit and closes the connection.
 // It is safe to call multiple times: cancel is idempotent and Close is ignored.
 func (c *client) stop() {
@@ -51,42 +40,56 @@ func (c *client) stop() {
 	_ = c.conn.Close()
 }
 
-// Hub keeps one active WebSocket client per user ID.
+// Hub keeps every active WebSocket client per user ID.
 // It is safe for concurrent use.
 type Hub struct {
 	mu      sync.RWMutex
-	clients map[uuid.UUID]*client
+	clients map[uuid.UUID][]*client
 }
 
 // NewHub creates an empty client hub.
 func NewHub() *Hub {
 	return &Hub{
-		clients: make(map[uuid.UUID]*client),
+		clients: make(map[uuid.UUID][]*client),
 	}
 }
 
 // Add stores the connection by user ID and returns its client.
-// If the user already has an active connection, the previous one is closed and replaced.
+// A user may have several active connections; every one of them receives events.
 func (h *Hub) Add(userID uuid.UUID, conn *websocket.Conn) *client {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	ctx, cancel := context.WithCancel(context.Background())
 
-	if prev, ok := h.clients[userID]; ok {
-		prev.stop()
+	client := &client{
+		conn:   conn,
+		send:   make(chan []byte, sendQueueSize),
+		ctx:    ctx,
+		cancel: cancel,
 	}
 
-	c := newClient(conn)
-	h.clients[userID] = c
+	h.mu.Lock()
+	h.clients[userID] = append(h.clients[userID], client)
+	h.mu.Unlock()
 
-	return c
+	return client
 }
 
-// Remove deletes the client if it is still the active client for the user and stops it.
+// Remove deletes the client from the user's connections and stops it.
 func (h *Hub) Remove(userID uuid.UUID, c *client) {
 	h.mu.Lock()
 
-	if current, ok := h.clients[userID]; ok && current == c {
+	clients := h.clients[userID]
+	remaining := make([]*client, 0, len(clients))
+
+	for _, client := range clients {
+		if client != c {
+			remaining = append(remaining, client)
+		}
+	}
+
+	if len(remaining) == 0 {
 		delete(h.clients, userID)
+	} else {
+		h.clients[userID] = remaining
 	}
 
 	h.mu.Unlock()
@@ -99,10 +102,10 @@ func (h *Hub) Close() {
 	h.mu.Lock()
 
 	clients := make([]*client, 0, len(h.clients))
-	for userID, c := range h.clients {
-		delete(h.clients, userID)
+	for userID, userClients := range h.clients {
+		clients = append(clients, userClients...)
 
-		clients = append(clients, c)
+		delete(h.clients, userID)
 	}
 
 	h.mu.Unlock()
@@ -112,15 +115,16 @@ func (h *Hub) Close() {
 	}
 }
 
-// Send queues the event for the active connection of the event's user.
-// It returns domain.ErrClientNotConnected when the user is offline and
-// domain.ErrClientSendQueueFull when the client does not keep up.
-func (h *Hub) Send(event domain.LLMEvent) error {
+// Send queues the event for every active connection of the event's user.
+// It returns domain.ErrClientNotConnected when the user is offline.
+// A client that does not keep up with the event stream is disconnected so that
+// it can reconnect with an empty queue; the disconnection is reported to the entry.
+func (h *Hub) Send(entry *logrus.Entry, event domain.LLMEvent) error {
 	h.mu.RLock()
-	c, ok := h.clients[event.UserID]
+	clients := append([]*client(nil), h.clients[event.UserID]...)
 	h.mu.RUnlock()
 
-	if !ok {
+	if len(clients) == 0 {
 		return domain.ErrClientNotConnected
 	}
 
@@ -133,20 +137,16 @@ func (h *Hub) Send(event domain.LLMEvent) error {
 		return fmt.Errorf("encode websocket event: %w", err)
 	}
 
-	select {
-	case <-c.ctx.Done():
-		return domain.ErrClientNotConnected
-	default:
+	for _, c := range clients {
+		select {
+		case <-c.ctx.Done():
+			h.Remove(event.UserID, c)
+		case c.send <- payload:
+		default:
+			h.Remove(event.UserID, c)
+			entry.Info("disconnecting slow websocket client")
+		}
 	}
 
-	select {
-	case c.send <- payload:
-		return nil
-	default:
-		// The client does not keep up with the event stream: disconnect it
-		// so that it can reconnect with an empty queue.
-		h.Remove(event.UserID, c)
-
-		return domain.ErrClientSendQueueFull
-	}
+	return nil
 }
