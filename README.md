@@ -36,7 +36,7 @@ SSL_MODE=disable
 
 ```bash
 PGPASSWORD=postgres psql -h localhost -U postgres -d lumina \
-  -f migrations/0001_create_chats.up.sql
+  -f migrations/000001_create_chats.up.sql
 ```
 
 4. Run the service:
