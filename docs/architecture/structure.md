@@ -11,8 +11,8 @@ lumina-chat-gateway/
 ├── internal/
 │   ├── config/                     # configuration loading (env, yaml)
 │   ├── domain/                     # entities and business rules (no dependencies)
-│   │   ├── prompt.go               # Prompt
-│   │   └── event.go                # LLMEvent / RequestEvent / ResponseEvent
+│   │   ├── prompt.go               # RequestEvent
+│   │   └── event.go                # LLMEvent
 │   ├── server/                     # servers
 │   │   ├── http/
 │   │   │   └── server.go

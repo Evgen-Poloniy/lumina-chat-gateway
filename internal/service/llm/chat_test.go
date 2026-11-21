@@ -13,8 +13,8 @@ import (
 	mocks "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/llm/mocks"
 )
 
-func newTestService(repo ChatRepository) *LLMService {
-	return NewLLMService(repo, &config.LLMConfig{ChatNameMaxLength: 10})
+func newTestService(chatRepository ChatRepository) *LLMService {
+	return NewLLMService(chatRepository, nil, &config.LLMConfig{ChatNameMaxLength: 10})
 }
 
 // assertAppError checks that err is an application error with the expected code.
@@ -254,6 +254,64 @@ func TestLLMService_DeleteChat(t *testing.T) {
 
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func TestLLMService_SendMessage(t *testing.T) {
+	message := domain.PromptMessage{
+		UserID: uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b"),
+		ChatID: uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b"),
+		Prompt: "hello",
+		Model:  "gpt-4o",
+	}
+
+	tests := []struct {
+		name       string
+		publishErr error
+		wantCode   string
+	}{
+		{
+			name: "success",
+		},
+		{
+			name:       "publish error",
+			publishErr: errors.New("kafka error"),
+			wantCode:   domain.InternalError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			prompt := mocks.NewMockPromptRepository(ctrl)
+			prompt.EXPECT().
+				PublishRequest(gomock.Any(), message).
+				Return(tt.publishErr)
+
+			service := NewLLMService(nil, prompt, &config.LLMConfig{})
+
+			err := service.PromptMessage(context.Background(), message)
+			if tt.publishErr == nil {
+				if err != nil {
+					t.Fatalf("got error %v, want nil", err)
+				}
+
+				return
+			}
+
+			if err == nil {
+				t.Fatal("got nil error, want application error")
+			}
+
+			var appErr *domain.AppError
+			if !errors.As(err, &appErr) {
+				t.Fatalf("got error %T, want *domain.AppError", err)
+			}
+
+			if appErr.Code != tt.wantCode {
+				t.Errorf("got error code %q, want %q", appErr.Code, tt.wantCode)
 			}
 		})
 	}

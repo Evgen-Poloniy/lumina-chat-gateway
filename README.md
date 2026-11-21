@@ -60,10 +60,17 @@ certificate.
 | `cors`     | Allowed origins, methods, headers, credentials, and max age     |
 | `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |
 | `postgres` | Connection pool settings (max open/idle connections, lifetimes) |
+| `redis`    | Redis Pub/Sub connection and event channel                      |
+| `kafka`    | Brokers, topic, client ID, producer timeouts, and TLS/SASL security |
 
 Required environment variables: `API_HOST`, `API_PORT`, `API_KEY`,
 `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SSL_MODE`.
 `CHAT_NAME_MAX_LENGTH` can override the chat name limit.
+
+Kafka security is configured with `KAFKA_SECURITY_PROTOCOL` (`PLAINTEXT`, `SSL`,
+`SASL_PLAINTEXT` or `SASL_SSL`) and, for SASL protocols, `KAFKA_SASL_MECHANISM`
+(`PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512`) plus `KAFKA_SASL_USERNAME` and
+`KAFKA_SASL_PASSWORD`.
 
 ## Endpoints
 
@@ -87,7 +94,7 @@ Content-Type: application/json
 ```
 
 ```http
-200 OK
+201 Created
 
 {
   "chat_id": "3d0f5c1e-7a2b-4c8d-9e1f-2a3b4c5d6e7f",

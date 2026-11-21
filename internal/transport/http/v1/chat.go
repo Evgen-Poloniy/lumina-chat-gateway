@@ -29,6 +29,12 @@ type chatResp struct {
 	Model    string    `json:"model" binding:"required"`
 }
 
+// sendMessageReq is the request body for sending a message.
+type sendMessageReq struct {
+	Prompt string `json:"prompt" binding:"required"`
+	Model  string `json:"model" binding:"required"`
+}
+
 // createChat handles chat creation requests.
 func (h *Handler) createChat(c *gin.Context) {
 	var req createChatReq
@@ -53,7 +59,7 @@ func (h *Handler) createChat(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, chatResp{
+	c.JSON(http.StatusCreated, chatResp{
 		ChatID:   chat.ID,
 		UserID:   chat.UserID,
 		ChatName: chat.Name,
@@ -121,4 +127,41 @@ func (h *Handler) deleteChat(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// sendMessage handles message requests and publishes them for the LLM worker.
+func (h *Handler) sendMessage(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		_ = c.Error(domain.NewAppError(
+			domain.InvalidChatID,
+			"invalid chat id",
+			err,
+		))
+		return
+	}
+
+	var req sendMessageReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(domain.NewAppError(
+			domain.InvalidRequestBody,
+			"invalid request body",
+			err,
+		))
+		return
+	}
+
+	message := domain.PromptMessage{
+		UserID: middleware.MustGetUserID(c),
+		ChatID: id,
+		Prompt: req.Prompt,
+		Model:  req.Model,
+	}
+
+	if err := h.llm.PromptMessage(c.Request.Context(), message); err != nil {
+		_ = c.Error(err)
+		return
+	}
+
+	c.Status(http.StatusAccepted)
 }

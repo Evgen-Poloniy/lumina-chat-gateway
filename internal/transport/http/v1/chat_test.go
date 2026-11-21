@@ -86,7 +86,7 @@ func TestHandler_createChat(t *testing.T) {
 						}, nil
 					})
 			},
-			wantStatus: http.StatusOK,
+			wantStatus: http.StatusCreated,
 			wantChat: &chatResp{
 				ChatID:   chatID,
 				UserID:   testUserID,
@@ -359,6 +359,94 @@ func TestHandler_deleteChat(t *testing.T) {
 
 			if tt.wantStatus == http.StatusNoContent && rec.Body.Len() != 0 {
 				t.Errorf("got non-empty body %q", rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandler_sendMessage(t *testing.T) {
+	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+
+	const validBody = `{"prompt":"hello","model":"gpt-4o"}`
+
+	tests := []struct {
+		name       string
+		path       string
+		body       string
+		setup      func(service *mocks.MockLLMService)
+		wantStatus int
+		wantCode   string
+	}{
+		{
+			name: "success",
+			path: "/api/v1/chat/" + chatID.String() + "/messages",
+			body: validBody,
+			setup: func(service *mocks.MockLLMService) {
+				service.EXPECT().
+					PromptMessage(gomock.Any(), domain.PromptMessage{
+						UserID: testUserID,
+						ChatID: chatID,
+						Prompt: "hello",
+						Model:  "gpt-4o",
+					}).
+					Return(nil)
+			},
+			wantStatus: http.StatusAccepted,
+		},
+		{
+			name:       "invalid chat id",
+			path:       "/api/v1/chat/not-a-uuid/messages",
+			body:       validBody,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidChatID,
+		},
+		{
+			name:       "invalid request body",
+			path:       "/api/v1/chat/" + chatID.String() + "/messages",
+			body:       `{"prompt":"hello"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidRequestBody,
+		},
+		{
+			name: "service error",
+			path: "/api/v1/chat/" + chatID.String() + "/messages",
+			body: validBody,
+			setup: func(service *mocks.MockLLMService) {
+				service.EXPECT().
+					PromptMessage(gomock.Any(), gomock.Any()).
+					Return(domain.NewAppError(
+						domain.InternalError,
+						"failed to send prompt",
+						errors.New("kafka error"),
+					))
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   domain.InternalError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			service := mocks.NewMockLLMService(ctrl)
+			if tt.setup != nil {
+				tt.setup(service)
+			}
+
+			router := newTestRouter(service)
+
+			req := httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("got status %d, want %d", rec.Code, tt.wantStatus)
+			}
+
+			if tt.wantCode != "" {
+				assertErrorCode(t, rec.Body.Bytes(), tt.wantCode)
 			}
 		})
 	}

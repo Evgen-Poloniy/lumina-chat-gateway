@@ -111,6 +111,26 @@ func (c RedisConfig) Addr() string {
 	return net.JoinHostPort(c.Host, c.Port)
 }
 
+// KafkaConfig represents the Kafka producer configuration.
+type KafkaConfig struct {
+	Brokers      []string      `yaml:"brokers" env:"KAFKA_BROKERS" env-required:"true" validate:"required,min=1,dive,required"`
+	Topic        string        `yaml:"topic" env:"KAFKA_REQUEST_TOPIC" env-default:"llm.requests" validate:"required"`
+	ClientID     string        `yaml:"client_id" env:"KAFKA_CLIENT_ID" env-default:"lumina-gateway"`
+	MaxAttempts  int           `yaml:"max_attempts" env-default:"3" validate:"gt=0"`
+	BatchSize    int           `yaml:"batch_size" env-default:"100" validate:"gt=0"`
+	BatchTimeout time.Duration `yaml:"batch_timeout" env-default:"10ms" validate:"gt=0"`
+	WriteTimeout time.Duration `yaml:"write_timeout" env-default:"10s" validate:"gt=0"`
+
+	// SecurityProtocol is the connection security protocol.
+	SecurityProtocol string `yaml:"security_protocol" env:"KAFKA_SECURITY_PROTOCOL" env-default:"PLAINTEXT" validate:"oneof=PLAINTEXT SSL SASL_PLAINTEXT SASL_SSL"`
+
+	// SASLMechanism is the SASL authentication mechanism.
+	// It is required for the SASL security protocols.
+	SASLMechanism string `yaml:"sasl_mechanism" env:"KAFKA_SASL_MECHANISM" validate:"omitempty,oneof=PLAIN SCRAM-SHA-256 SCRAM-SHA-512"`
+	SASLUsername  string `yaml:"sasl_username" env:"KAFKA_SASL_USERNAME"`
+	SASLPassword  string `yaml:"sasl_password" env:"KAFKA_SASL_PASSWORD"`
+}
+
 // CORSConfig represents the cross-origin resource sharing policy.
 type CORSConfig struct {
 	AllowedOrigins   []string      `yaml:"allowed_origins" validate:"required,min=1,dive,required"`
@@ -130,6 +150,7 @@ type Config struct {
 	LLM      LLMConfig      `yaml:"llm"`
 	Postgres PostgresConfig `yaml:"postgres"`
 	Redis    RedisConfig    `yaml:"redis"`
+	Kafka    KafkaConfig    `yaml:"kafka"`
 }
 
 // LoadConfig loads the configuration from the given path.
@@ -163,6 +184,10 @@ func LoadConfig(path string) (*Config, error) {
 
 	if err := validate.Struct(cfg.Redis); err != nil {
 		return nil, fmt.Errorf("invalid redis config: %w", err)
+	}
+
+	if err := validate.Struct(cfg.Kafka); err != nil {
+		return nil, fmt.Errorf("invalid kafka config: %w", err)
 	}
 
 	return &cfg, nil

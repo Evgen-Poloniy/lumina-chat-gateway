@@ -42,6 +42,25 @@ redis:
   db: 0
   channel: "events:llm"
 
+kafka:
+  brokers:
+    - "localhost:9092"
+  topic: "llm.requests"
+  client_id: "lumina-gateway"
+  max_attempts: 3
+  batch_size: 100
+  batch_timeout: 10ms
+  write_timeout: 10s
+
+  # PLAINTEXT, SSL, SASL_PLAINTEXT or SASL_SSL.
+  security_protocol: "PLAINTEXT"
+
+  # PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512. Required for SASL protocols.
+  # Credentials are expected from KAFKA_SASL_USERNAME and KAFKA_SASL_PASSWORD.
+  sasl_mechanism: ""
+  sasl_username: ""
+  sasl_password: ""
+
 cors:
   allowed_origins:
     - http://localhost:8080

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/logs"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/kafka"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/postgres"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/redis"
 	http_server "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/server/http"
@@ -53,7 +54,21 @@ func main() {
 	}()
 
 	chatRepository := postgres.NewPostgresRepository(db)
-	llmService := llm.NewLLMService(chatRepository, &cfg.LLM)
+
+	kafkaClient, err := kafka.NewClient(&cfg.Kafka)
+	if err != nil {
+		logrus.Fatalf("error when creating kafka client: %v", err)
+	}
+
+	kafkaRepository := kafka.NewKafkaRepository(kafkaClient)
+
+	defer func() {
+		if err := kafkaClient.Close(); err != nil {
+			logrus.Errorf("error when closing kafka client: %v", err)
+		}
+	}()
+
+	llmService := llm.NewLLMService(chatRepository, kafkaRepository, &cfg.LLM)
 
 	jwks, err := middleware.InitKeyfunc(&cfg.Auth)
 	if err != nil {

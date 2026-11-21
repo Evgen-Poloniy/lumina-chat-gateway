@@ -4,7 +4,7 @@
 - **HTTP router**: Gin.
 - **Database**: PostgreSQL via sqlx.
 - **Cache**: Redis (official go-redis client).
-- **Message Queue**: Apache Kafka (confluent-kafka-go).
+- **Message Queue**: Apache Kafka (segmentio/kafka-go, high-level `kafka.Writer`).
 - **Configuration**: cleanenv (reading from env vars + YAML).
 - **Migration**: migrate.
 - **Logging**: logrus.

@@ -9,8 +9,7 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
 
-// Generate a mock of ChatRepository to test the LLM service in isolation from PostgreSQL.
-//go:generate go tool mockgen -source=llm.go -destination=mocks/mock_chat_repository.go -package=mock_chat_repository
+//go:generate go tool mockgen -source=llm.go -destination=mocks/mock_chat_repository.go -package=mock_llm
 
 // ChatRepository stores chats.
 type ChatRepository interface {
@@ -24,16 +23,30 @@ type ChatRepository interface {
 	DeleteChat(ctx context.Context, id uuid.UUID) error
 }
 
+//go:generate go tool mockgen -source=publisher.go -destination=mocks/mock_prompt_repository.go -package=mock_llm
+
+// PromptRepository publishes prompt request events.
+type PromptRepository interface {
+	// PublishRequest publishes a request event for the LLM worker.
+	PublishRequest(ctx context.Context, message domain.PromptMessage) error
+}
+
 // LLMService interacts with the LLM backend.
 type LLMService struct {
-	chat ChatRepository
-	cfg  *config.LLMConfig
+	chatRepository ChatRepository
+	publisher      PromptRepository
+	cfg            *config.LLMConfig
 }
 
 // NewLLMService creates an LLM service.
-func NewLLMService(chat ChatRepository, cfg *config.LLMConfig) *LLMService {
+func NewLLMService(
+	chatRepository ChatRepository,
+	publisher PromptRepository,
+	cfg *config.LLMConfig,
+) *LLMService {
 	return &LLMService{
-		chat: chat,
-		cfg:  cfg,
+		chatRepository: chatRepository,
+		publisher:      publisher,
+		cfg:            cfg,
 	}
 }

@@ -71,6 +71,20 @@ func (mr *MockLLMServiceMockRecorder) DeleteChat(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteChat", reflect.TypeOf((*MockLLMService)(nil).DeleteChat), ctx, id)
 }
 
+// PromptMessage mocks base method.
+func (m *MockLLMService) PromptMessage(ctx context.Context, message domain.PromptMessage) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PromptMessage", ctx, message)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PromptMessage indicates an expected call of PromptMessage.
+func (mr *MockLLMServiceMockRecorder) PromptMessage(ctx, message any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PromptMessage", reflect.TypeOf((*MockLLMService)(nil).PromptMessage), ctx, message)
+}
+
 // UpdateChat mocks base method.
 func (m *MockLLMService) UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error) {
 	m.ctrl.T.Helper()

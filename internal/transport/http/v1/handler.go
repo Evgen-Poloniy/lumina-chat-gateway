@@ -25,6 +25,9 @@ type LLMService interface {
 
 	// DeleteChat deletes a chat by ID.
 	DeleteChat(ctx context.Context, id uuid.UUID) error
+
+	// PromptMessage publishes a message request event for the LLM worker.
+	PromptMessage(ctx context.Context, message domain.PromptMessage) error
 }
 
 // Handler serves the v1 HTTP API.
@@ -63,4 +66,5 @@ func (h *Handler) RegisterRoutes(router gin.IRouter) {
 	api.POST("/chat", h.createChat)
 	api.PATCH("/chat/:id", h.updateChat)
 	api.DELETE("/chat/:id", h.deleteChat)
+	api.POST("/chat/:id/messages", h.sendMessage)
 }
