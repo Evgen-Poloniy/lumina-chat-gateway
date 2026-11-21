@@ -45,7 +45,8 @@ mocks:
 .PHONY: mocks
 
 migrate:
-	migrate create -ext sql -dir migrations -seq init_schema
+	@if [ -z "$(name)" ]; then echo "usage: make migrate name=<migration_name>"; exit 1; fi
+	migrate create -ext sql -dir migrations -seq $(name)
 .PHONY: migrate
 
 swag-init:
