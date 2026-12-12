@@ -71,6 +71,21 @@ func (mr *MockLLMServiceMockRecorder) DeleteChat(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteChat", reflect.TypeOf((*MockLLMService)(nil).DeleteChat), ctx, id)
 }
 
+// GetChats mocks base method.
+func (m *MockLLMService) GetChats(ctx context.Context, params *domain.GetChats) ([]domain.Chat, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetChats", ctx, params)
+	ret0, _ := ret[0].([]domain.Chat)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetChats indicates an expected call of GetChats.
+func (mr *MockLLMServiceMockRecorder) GetChats(ctx, params any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetChats", reflect.TypeOf((*MockLLMService)(nil).GetChats), ctx, params)
+}
+
 // GetMessages mocks base method.
 func (m *MockLLMService) GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error) {
 	m.ctrl.T.Helper()

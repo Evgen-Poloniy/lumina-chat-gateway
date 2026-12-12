@@ -31,6 +31,9 @@ type LLMService interface {
 
 	// GetMessages returns messages of a chat owned by the user.
 	GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error)
+
+	// GetChats returns a user's chats ordered from newest to oldest.
+	GetChats(ctx context.Context, params *domain.GetChats) ([]domain.Chat, error)
 }
 
 // Handler serves the v1 HTTP API.
@@ -66,9 +69,21 @@ func (h *Handler) RegisterRoutes(router gin.IRouter) {
 		api.Use(middleware.Auth(h.keys, h.authConfig))
 	}
 
-	api.POST("/chat", h.createChat)
-	api.PATCH("/chat/:id", h.updateChat)
-	api.DELETE("/chat/:id", h.deleteChat)
-	api.POST("/chat/:id/messages", h.sendMessage)
-	api.GET("/chat/:id/messages", h.getMessages)
+	chats := api.Group("/chats")
+	{
+		chats.GET("", h.getChats)
+	}
+
+	chat := api.Group("/chat")
+	{
+		chat.POST("", h.createChat)
+		chat.PATCH("/:id", h.updateChat)
+		chat.DELETE("/:id", h.deleteChat)
+
+		messages := chat.Group("/:id/messages")
+		{
+			messages.POST("", h.sendMessage)
+			messages.GET("", h.getMessages)
+		}
+	}
 }

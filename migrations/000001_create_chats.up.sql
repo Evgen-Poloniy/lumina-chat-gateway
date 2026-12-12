@@ -8,4 +8,4 @@ CREATE TABLE IF NOT EXISTS chats (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS idx_chats_user_id ON chats (user_id);
+CREATE INDEX IF NOT EXISTS idx_chats_user_id_id ON chats (user_id, id);

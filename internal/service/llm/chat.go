@@ -96,12 +96,8 @@ func (s *LLMService) GetMessages(
 	params *domain.GetMessages,
 ) ([]domain.Message, error) {
 	query := *params
-	if query.Limit <= 0 {
-		query.Limit = domain.DefaultMessagesLimit
-	}
-
-	if query.Limit > domain.MaxMessagesLimit {
-		query.Limit = domain.MaxMessagesLimit
+	if query.Limit > domain.MaxPageLimit {
+		query.Limit = domain.MaxPageLimit
 	}
 
 	if query.Page <= 0 {
@@ -118,6 +114,29 @@ func (s *LLMService) GetMessages(
 	}
 
 	return messages, nil
+}
+
+// GetChats returns a user's chats ordered from newest to oldest.
+func (s *LLMService) GetChats(ctx context.Context, params *domain.GetChats) ([]domain.Chat, error) {
+	query := *params
+	if query.Limit > domain.MaxPageLimit {
+		query.Limit = domain.MaxPageLimit
+	}
+
+	if query.Page <= 0 {
+		query.Page = 1
+	}
+
+	chats, err := s.chatRepository.GetChats(ctx, &query)
+	if err != nil {
+		return nil, domain.NewAppError(
+			domain.InternalError,
+			"failed to get chats",
+			err,
+		)
+	}
+
+	return chats, nil
 }
 
 // PromptMessage publishes a message request event for the LLM worker.

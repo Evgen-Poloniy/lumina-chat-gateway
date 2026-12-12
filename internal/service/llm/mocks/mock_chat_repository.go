@@ -71,6 +71,21 @@ func (mr *MockChatRepositoryMockRecorder) DeleteChat(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteChat", reflect.TypeOf((*MockChatRepository)(nil).DeleteChat), ctx, id)
 }
 
+// GetChats mocks base method.
+func (m *MockChatRepository) GetChats(ctx context.Context, params *domain.GetChats) ([]domain.Chat, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetChats", ctx, params)
+	ret0, _ := ret[0].([]domain.Chat)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetChats indicates an expected call of GetChats.
+func (mr *MockChatRepositoryMockRecorder) GetChats(ctx, params any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetChats", reflect.TypeOf((*MockChatRepository)(nil).GetChats), ctx, params)
+}
+
 // GetMessages mocks base method.
 func (m *MockChatRepository) GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error) {
 	m.ctrl.T.Helper()

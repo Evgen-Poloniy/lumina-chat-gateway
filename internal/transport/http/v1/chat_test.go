@@ -715,3 +715,134 @@ func TestHandler_getMessages(t *testing.T) {
 		})
 	}
 }
+
+func TestHandler_getChats(t *testing.T) {
+	var (
+		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+	)
+
+	chats := []domain.Chat{
+		{
+			ID:     chatID,
+			UserID: testUserID,
+			Name:   "first chat",
+			Model:  "gpt-4o",
+			Effort: domain.EffortHigh,
+		},
+	}
+
+	tests := []struct {
+		name       string
+		path       string
+		wantLimit  int
+		wantPage   int
+		chats      []domain.Chat
+		serviceErr error
+		wantStatus int
+		wantCode   string
+		wantResp   *chatsResp
+	}{
+		{
+			name:       "success",
+			path:       "/api/v1/chats?limit=2&page=1",
+			wantLimit:  2,
+			wantPage:   1,
+			chats:      chats,
+			wantStatus: http.StatusOK,
+			wantResp: &chatsResp{
+				Chats: []chatResp{{
+					ChatID:   chatID,
+					UserID:   testUserID,
+					ChatName: "first chat",
+					Model:    "gpt-4o",
+					Effort:   domain.EffortHigh,
+				}},
+			},
+		},
+		{
+			name:       "pagination is not set",
+			path:       "/api/v1/chats",
+			chats:      nil,
+			wantStatus: http.StatusOK,
+			wantResp:   &chatsResp{Chats: []chatResp{}},
+		},
+		{
+			name:       "invalid limit",
+			path:       "/api/v1/chats?limit=101",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidQueryParam,
+		},
+		{
+			name:       "invalid page",
+			path:       "/api/v1/chats?page=-1",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidQueryParam,
+		},
+		{
+			name: "service error",
+			path: "/api/v1/chats",
+			serviceErr: domain.NewAppError(
+				domain.InternalError,
+				"failed to get chats",
+				errors.New("db error"),
+			),
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   domain.InternalError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			service := mocks.NewMockLLMService(ctrl)
+
+			if tt.wantStatus != http.StatusBadRequest {
+				service.EXPECT().
+					GetChats(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, params *domain.GetChats) ([]domain.Chat, error) {
+						if params.UserID != testUserID {
+							t.Errorf("got user id %v, want %v", params.UserID, testUserID)
+						}
+
+						if params.Limit != tt.wantLimit {
+							t.Errorf("got limit %d, want %d", params.Limit, tt.wantLimit)
+						}
+
+						if params.Page != tt.wantPage {
+							t.Errorf("got page %d, want %d", params.Page, tt.wantPage)
+						}
+
+						return tt.chats, tt.serviceErr
+					})
+			}
+
+			router := newTestRouter(service)
+
+			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("got status %d, want %d", rec.Code, tt.wantStatus)
+			}
+
+			if tt.wantCode != "" {
+				assertErrorCode(t, rec.Body.Bytes(), tt.wantCode)
+				return
+			}
+
+			var got chatsResp
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+
+			if !reflect.DeepEqual(got, *tt.wantResp) {
+				t.Errorf("got response %+v, want %+v", got, *tt.wantResp)
+			}
+
+			if len(tt.wantResp.Chats) == 0 && !strings.Contains(rec.Body.String(), `"chats":[]`) {
+				t.Error("empty chats should be encoded as an empty array")
+			}
+		})
+	}
+}

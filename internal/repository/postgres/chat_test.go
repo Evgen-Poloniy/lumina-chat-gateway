@@ -345,6 +345,20 @@ func TestPostgresRepository_GetMessages(t *testing.T) {
 		wantErr bool
 	}{
 		{
+			name: "without limit",
+			params: &domain.GetMessages{
+				ChatID: chatID,
+				Page:   1,
+			},
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WithArgs(chatID, nil, 0).
+					WillReturnRows(sqlmock.NewRows(messageColumns).
+						AddRow(messages[0].ID.String(), chatID.String(), "hello", "gpt-4o", "medium", "completed", createdAt))
+			},
+			want: messages,
+		},
+		{
 			name: "first page",
 			params: &domain.GetMessages{
 				ChatID: chatID,
@@ -438,6 +452,163 @@ func TestPostgresRepository_GetMessages(t *testing.T) {
 
 				if !reflect.DeepEqual(got, tt.want) {
 					t.Errorf("got messages %+v, want %+v", got, tt.want)
+				}
+			}
+
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Errorf("unmet sql expectations: %v", err)
+			}
+		})
+	}
+}
+
+func TestPostgresRepository_GetChats(t *testing.T) {
+	const query = `
+		SELECT id, user_id, name, model, effort, created_at
+		FROM chats
+		WHERE user_id = $1
+		ORDER BY id DESC
+		LIMIT $2 OFFSET $3`
+
+	var (
+		userID    = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+		createdAt = time.Date(2026, time.November, 21, 12, 0, 0, 0, time.UTC)
+	)
+
+	chatColumns := []string{"id", "user_id", "name", "model", "effort", "created_at"}
+
+	chats := []domain.Chat{
+		{
+			ID:        uuid.MustParse("019a1b2c-3d4e-7f62-8a9b-0c1d2e3f4a5d"),
+			UserID:    userID,
+			Name:      "first chat",
+			Model:     "gpt-4o",
+			Effort:    "high",
+			CreatedAt: createdAt,
+		},
+		{
+			ID:        uuid.MustParse("019a1b2c-3d4e-7f62-8a9b-0c1d2e3f4a5c"),
+			UserID:    userID,
+			Name:      "second chat",
+			Model:     "gpt-4o",
+			Effort:    "medium",
+			CreatedAt: createdAt,
+		},
+	}
+
+	tests := []struct {
+		name    string
+		params  *domain.GetChats
+		setup   func(mock sqlmock.Sqlmock)
+		want    []domain.Chat
+		wantErr bool
+	}{
+		{
+			name: "without limit",
+			params: &domain.GetChats{
+				UserID: userID,
+				Page:   1,
+			},
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WithArgs(userID, nil, 0).
+					WillReturnRows(sqlmock.NewRows(chatColumns).
+						AddRow(chats[0].ID.String(), userID.String(), "first chat", "gpt-4o", "high", createdAt).
+						AddRow(chats[1].ID.String(), userID.String(), "second chat", "gpt-4o", "medium", createdAt))
+			},
+			want: chats,
+		},
+		{
+			name: "first page",
+			params: &domain.GetChats{
+				UserID: userID,
+				Limit:  1,
+				Page:   1,
+			},
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WithArgs(userID, 1, 0).
+					WillReturnRows(sqlmock.NewRows(chatColumns).
+						AddRow(chats[0].ID.String(), userID.String(), "first chat", "gpt-4o", "high", createdAt))
+			},
+			want: chats[:1],
+		},
+		{
+			name: "next page",
+			params: &domain.GetChats{
+				UserID: userID,
+				Limit:  1,
+				Page:   2,
+			},
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WithArgs(userID, 1, 1).
+					WillReturnRows(sqlmock.NewRows(chatColumns).
+						AddRow(chats[1].ID.String(), userID.String(), "second chat", "gpt-4o", "medium", createdAt))
+			},
+			want: chats[1:],
+		},
+		{
+			name: "query error",
+			params: &domain.GetChats{
+				UserID: userID,
+				Page:   1,
+			},
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WithArgs(userID, nil, 0).
+					WillReturnError(errors.New("db error"))
+			},
+			wantErr: true,
+		},
+		{
+			name: "scan error",
+			params: &domain.GetChats{
+				UserID: userID,
+				Page:   1,
+			},
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WithArgs(userID, nil, 0).
+					WillReturnRows(sqlmock.NewRows(chatColumns).
+						AddRow("invalid-uuid", userID.String(), "first chat", "gpt-4o", "high", createdAt))
+			},
+			wantErr: true,
+		},
+		{
+			name: "rows error",
+			params: &domain.GetChats{
+				UserID: userID,
+				Page:   1,
+			},
+			setup: func(mock sqlmock.Sqlmock) {
+				mock.ExpectQuery(query).
+					WithArgs(userID, nil, 0).
+					WillReturnRows(sqlmock.NewRows(chatColumns).
+						AddRow(chats[0].ID.String(), userID.String(), "first chat", "gpt-4o", "high", createdAt).
+						RowError(0, errors.New("rows error")))
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, mock := newTestRepository(t)
+			tt.setup(mock)
+
+			got, err := repo.GetChats(context.Background(), tt.params)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("expected error, got nil")
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+
+				if !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("got chats %+v, want %+v", got, tt.want)
 				}
 			}
 

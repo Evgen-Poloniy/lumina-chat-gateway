@@ -96,6 +96,7 @@ Kafka security is configured with `KAFKA_SECURITY_PROTOCOL` (`PLAINTEXT`, `SSL`,
 |--------|----------------------------|--------------------|
 | GET    | `/healthz`                 | Liveness probe     |
 | GET    | `/readyz`                  | Readiness probe    |
+| GET    | `/api/v1/chats`            | List the user's chats |
 | POST   | `/api/v1/chat`             | Create a chat and send the first prompt |
 | PATCH  | `/api/v1/chat/{id}`        | Update a chat      |
 | DELETE | `/api/v1/chat/{id}`        | Delete a chat      |
@@ -105,6 +106,32 @@ Kafka security is configured with `KAFKA_SECURITY_PROTOCOL` (`PLAINTEXT`, `SSL`,
 
 All `/api/v1` REST endpoints require `Authorization: Bearer <JWT>`; the user ID
 is taken from the token subject. Health endpoints are public.
+
+### Get chats
+
+```http
+GET /api/v1/chats?limit=20&page=1
+```
+
+`limit` is optional (1..100); when it is omitted, all chats of the current user
+are returned. `page` is 1-based and defaults to 1. Chats are ordered from newest
+to oldest.
+
+```http
+200 OK
+
+{
+  "chats": [
+    {
+      "chat_id": "3d0f5c1e-7a2b-4c8d-9e1f-2a3b4c5d6e7f",
+      "user_id": "b6f6c2f0-6f6f-4f6f-8f6f-6f6f6f6f6f6f",
+      "chat_name": "Explain Go interfaces",
+      "model": "model-name",
+      "effort": "medium"
+    }
+  ]
+}
+```
 
 ### Create chat
 
@@ -205,7 +232,8 @@ Content-Type: application/json
 GET /api/v1/chat/{chat_id}/messages?limit=50&page=1
 ```
 
-`limit` is 1..100 (default 50) and `page` is 1-based (default 1). Response:
+`limit` is optional (1..100); when it is omitted, all messages of the chat are
+returned and `page` has no effect. `page` is 1-based (default 1). Response:
 
 ```http
 200 OK

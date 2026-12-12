@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -420,12 +421,11 @@ func TestLLMService_GetMessages(t *testing.T) {
 			wantMessages: messages,
 		},
 		{
-			name:         "default page and limit",
+			name:         "default page",
 			limit:        0,
 			page:         0,
 			messages:     messages,
 			wantPage:     1,
-			wantLimit:    domain.DefaultMessagesLimit,
 			wantMessages: messages,
 		},
 		{
@@ -439,11 +439,11 @@ func TestLLMService_GetMessages(t *testing.T) {
 		},
 		{
 			name:      "limit is clamped",
-			limit:     domain.MaxMessagesLimit + 50,
+			limit:     domain.MaxPageLimit + 50,
 			page:      1,
 			messages:  nil,
 			wantPage:  1,
-			wantLimit: domain.MaxMessagesLimit,
+			wantLimit: domain.MaxPageLimit,
 		},
 		{
 			name:        "repository error",
@@ -508,6 +508,114 @@ func TestLLMService_GetMessages(t *testing.T) {
 				if got[i] != tt.wantMessages[i] {
 					t.Errorf("message %d = %+v, want %+v", i, got[i], tt.wantMessages[i])
 				}
+			}
+		})
+	}
+}
+
+func TestLLMService_GetChats(t *testing.T) {
+	userID := uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+
+	repoErr := errors.New("repository error")
+
+	chats := []domain.Chat{
+		{
+			ID:     uuid.MustParse("019a1b2c-3d4e-7f62-8a9b-0c1d2e3f4a5d"),
+			UserID: userID,
+			Name:   "first chat",
+			Model:  "gpt-4o",
+			Effort: domain.EffortHigh,
+		},
+	}
+
+	tests := []struct {
+		name        string
+		limit       int
+		page        int
+		chats       []domain.Chat
+		repoErr     error
+		wantLimit   int
+		wantPage    int
+		wantChats   []domain.Chat
+		wantErrCode string
+	}{
+		{
+			name:      "success",
+			limit:     10,
+			page:      2,
+			chats:     chats,
+			wantLimit: 10,
+			wantPage:  2,
+			wantChats: chats,
+		},
+		{
+			name:      "limit is not set",
+			limit:     0,
+			page:      0,
+			chats:     chats,
+			wantPage:  1,
+			wantChats: chats,
+		},
+		{
+			name:      "limit is clamped",
+			limit:     domain.MaxPageLimit + 50,
+			page:      1,
+			chats:     nil,
+			wantLimit: domain.MaxPageLimit,
+			wantPage:  1,
+		},
+		{
+			name:        "repository error",
+			limit:       10,
+			page:        1,
+			repoErr:     repoErr,
+			wantLimit:   10,
+			wantPage:    1,
+			wantErrCode: domain.InternalError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			repo := mocks.NewMockChatRepository(ctrl)
+
+			repo.EXPECT().
+				GetChats(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, params *domain.GetChats) ([]domain.Chat, error) {
+					if params.UserID != userID {
+						t.Errorf("got user id %v, want %v", params.UserID, userID)
+					}
+
+					if params.Limit != tt.wantLimit {
+						t.Errorf("got limit %d, want %d", params.Limit, tt.wantLimit)
+					}
+
+					if params.Page != tt.wantPage {
+						t.Errorf("got page %d, want %d", params.Page, tt.wantPage)
+					}
+
+					return tt.chats, tt.repoErr
+				})
+
+			service := NewLLMService(repo, nil, &config.LLMConfig{})
+
+			got, err := service.GetChats(context.Background(), &domain.GetChats{
+				UserID: userID,
+				Limit:  tt.limit,
+				Page:   tt.page,
+			})
+			if tt.wantErrCode != "" {
+				assertAppError(t, err, tt.wantErrCode)
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if !reflect.DeepEqual(got, tt.wantChats) {
+				t.Errorf("got chats %+v, want %+v", got, tt.wantChats)
 			}
 		})
 	}

@@ -40,8 +40,8 @@ type sendMessageReq struct {
 	Effort string `json:"effort" binding:"omitempty,oneof=low medium high"`
 }
 
-// getMessagesReq is the query parameters for getting chat messages.
-type getMessagesReq struct {
+// paginationReq is the query parameters for paginated lists.
+type paginationReq struct {
 	Limit int `form:"limit" binding:"omitempty,gt=0,lte=100"`
 	Page  int `form:"page" binding:"omitempty,gt=0"`
 }
@@ -57,6 +57,11 @@ type messageResp struct {
 type messagesResp struct {
 	ChatID   uuid.UUID     `json:"chat_id"`
 	Messages []messageResp `json:"messages"`
+}
+
+// chatsResp is the response body for a list of chats.
+type chatsResp struct {
+	Chats []chatResp `json:"chats"`
 }
 
 // createChat handles chat creation requests.
@@ -89,13 +94,7 @@ func (h *Handler) createChat(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, chatResp{
-		ChatID:   chat.ID,
-		UserID:   chat.UserID,
-		ChatName: chat.Name,
-		Model:    chat.Model,
-		Effort:   chat.Effort,
-	})
+	c.JSON(http.StatusCreated, newChatResp(chat))
 }
 
 // updateChat handles chat update requests.
@@ -133,13 +132,7 @@ func (h *Handler) updateChat(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, chatResp{
-		ChatID:   chat.ID,
-		UserID:   chat.UserID,
-		ChatName: chat.Name,
-		Model:    chat.Model,
-		Effort:   chat.Effort,
-	})
+	c.JSON(http.StatusOK, newChatResp(chat))
 }
 
 // deleteChat handles chat deletion requests.
@@ -218,7 +211,7 @@ func (h *Handler) getMessages(c *gin.Context) {
 		return
 	}
 
-	var req getMessagesReq
+	var req paginationReq
 	if err := c.ShouldBindQuery(&req); err != nil {
 		_ = c.Error(domain.NewAppError(
 			domain.InvalidQueryParam,
@@ -253,4 +246,49 @@ func (h *Handler) getMessages(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, resp)
+}
+
+// getChats handles chat list requests.
+// Chats are ordered from newest to oldest; limit and page control pagination.
+func (h *Handler) getChats(c *gin.Context) {
+	var req paginationReq
+	if err := c.ShouldBindQuery(&req); err != nil {
+		_ = c.Error(domain.NewAppError(
+			domain.InvalidQueryParam,
+			"invalid query parameters",
+			err,
+		))
+		return
+	}
+
+	chats, err := h.llm.GetChats(c.Request.Context(), &domain.GetChats{
+		UserID: middleware.MustGetUserID(c),
+		Limit:  req.Limit,
+		Page:   req.Page,
+	})
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+
+	resp := chatsResp{
+		Chats: make([]chatResp, 0, len(chats)),
+	}
+
+	for _, chat := range chats {
+		resp.Chats = append(resp.Chats, newChatResp(chat))
+	}
+
+	c.JSON(http.StatusOK, resp)
+}
+
+// newChatResp converts a domain chat to the response body.
+func newChatResp(chat domain.Chat) chatResp {
+	return chatResp{
+		ChatID:   chat.ID,
+		UserID:   chat.UserID,
+		ChatName: chat.Name,
+		Model:    chat.Model,
+		Effort:   chat.Effort,
+	}
 }

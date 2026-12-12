@@ -46,17 +46,20 @@ type Message struct {
 	CreatedAt time.Time
 }
 
-const (
-	// DefaultMessagesLimit is the page size used when the client does not set one.
-	DefaultMessagesLimit = 50
-	// MaxMessagesLimit is the maximum allowed page size.
-	MaxMessagesLimit = 100
-)
+// MaxPageLimit is the maximum allowed page size.
+const MaxPageLimit = 100
 
 // GetMessages contains the parameters for getting chat messages.
 type GetMessages struct {
 	UserID uuid.UUID
 	ChatID uuid.UUID
+	Limit  int
+	Page   int
+}
+
+// GetChats contains the parameters for getting a user's chats.
+type GetChats struct {
+	UserID uuid.UUID
 	Limit  int
 	Page   int
 }

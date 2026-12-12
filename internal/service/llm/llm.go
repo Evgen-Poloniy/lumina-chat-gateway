@@ -24,6 +24,9 @@ type ChatRepository interface {
 
 	// GetMessages returns messages of a chat ordered by ID, using limit and page.
 	GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error)
+
+	// GetChats returns a user's chats ordered from newest to oldest.
+	GetChats(ctx context.Context, params *domain.GetChats) ([]domain.Chat, error)
 }
 
 //go:generate go tool mockgen -destination=mocks/mock_prompt_repository.go -package=mock_llm github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/llm PromptRepository

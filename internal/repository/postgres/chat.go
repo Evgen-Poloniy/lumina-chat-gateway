@@ -115,11 +115,16 @@ func (r *PostgresRepository) GetMessages(
 		ORDER BY id
 		LIMIT $2 OFFSET $3`
 
+	var limit *int
+	if params.Limit > 0 {
+		limit = &params.Limit
+	}
+
 	rows, err := r.db.QueryxContext(
 		ctx,
 		r.db.Rebind(query),
 		params.ChatID,
-		params.Limit,
+		limit,
 		(params.Page-1)*params.Limit,
 	)
 	if err != nil {
@@ -154,6 +159,60 @@ func (r *PostgresRepository) GetMessages(
 	}
 
 	return messages, nil
+}
+
+// GetChats returns a user's chats ordered from newest to oldest.
+func (r *PostgresRepository) GetChats(ctx context.Context, params *domain.GetChats) ([]domain.Chat, error) {
+	const query = `
+		SELECT id, user_id, name, model, effort, created_at
+		FROM chats
+		WHERE user_id = $1
+		ORDER BY id DESC
+		LIMIT $2 OFFSET $3`
+
+	var limit *int
+	if params.Limit > 0 {
+		limit = &params.Limit
+	}
+
+	rows, err := r.db.QueryxContext(
+		ctx,
+		r.db.Rebind(query),
+		params.UserID,
+		limit,
+		(params.Page-1)*params.Limit,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("query chats: %w", err)
+	}
+
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	chats := make([]domain.Chat, 0, params.Limit)
+
+	for rows.Next() {
+		var chat domain.Chat
+		if err := rows.Scan(
+			&chat.ID,
+			&chat.UserID,
+			&chat.Name,
+			&chat.Model,
+			&chat.Effort,
+			&chat.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan chat: %w", err)
+		}
+
+		chats = append(chats, chat)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate chats: %w", err)
+	}
+
+	return chats, nil
 }
 
 // DeleteChat deletes a chat by ID.
