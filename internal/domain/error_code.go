@@ -9,6 +9,8 @@ const (
 
 	// InvalidRequestBody indicates a malformed or missing request body.
 	InvalidRequestBody = "INVALID_REQUEST_BODY"
+	// InvalidQueryParam indicates a malformed query parameter.
+	InvalidQueryParam = "INVALID_QUERY_PARAM"
 
 	// InvalidChatID indicates a malformed chat identifier.
 	InvalidChatID = "INVALID_CHAT_ID"

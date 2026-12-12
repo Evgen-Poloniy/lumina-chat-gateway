@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"go.uber.org/mock/gomock"
@@ -13,8 +14,8 @@ import (
 	mocks "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/llm/mocks"
 )
 
-func newTestService(chatRepository ChatRepository) *LLMService {
-	return NewLLMService(chatRepository, nil, &config.LLMConfig{ChatNameMaxLength: 10})
+func newTestService(chatRepository ChatRepository, publisher PromptRepository) *LLMService {
+	return NewLLMService(chatRepository, publisher, &config.LLMConfig{ChatNameMaxLength: 10})
 }
 
 // assertAppError checks that err is an application error with the expected code.
@@ -39,17 +40,18 @@ func TestLLMService_CreateChat(t *testing.T) {
 	userID := uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
 
 	repoErr := errors.New("repository error")
+	publishErr := errors.New("kafka error")
 	prompt := "  this prompt is too long  "
 
 	tests := []struct {
 		name        string
-		setup       func(repo *mocks.MockChatRepository)
+		setup       func(repo *mocks.MockChatRepository, publisher *mocks.MockPromptRepository)
 		wantName    string
 		wantErrCode string
 	}{
 		{
 			name: "success",
-			setup: func(repo *mocks.MockChatRepository) {
+			setup: func(repo *mocks.MockChatRepository, publisher *mocks.MockPromptRepository) {
 				repo.EXPECT().
 					CreateChat(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, chat *domain.CreateChat) (domain.Chat, error) {
@@ -57,18 +59,66 @@ func TestLLMService_CreateChat(t *testing.T) {
 							ID:     chat.ID,
 							UserID: chat.UserID,
 							Name:   chat.Name,
-							Model:  chat.Model,
 						}, nil
+					})
+
+				publisher.EXPECT().
+					PublishRequest(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, message domain.PromptMessage) error {
+						if message.UserID != userID {
+							t.Errorf("got user id %v, want %v", message.UserID, userID)
+						}
+
+						if message.ChatID == uuid.Nil {
+							t.Error("chat id was not set")
+						}
+
+						if message.Prompt != prompt {
+							t.Errorf("got prompt %q, want %q", message.Prompt, prompt)
+						}
+
+						if message.Model != "gpt-4o" {
+							t.Errorf("got model %q, want %q", message.Model, "gpt-4o")
+						}
+
+						if message.Effort != domain.EffortHigh {
+							t.Errorf("got effort %q, want %q", message.Effort, domain.EffortHigh)
+						}
+
+						return nil
 					})
 			},
 			wantName: "this promp",
 		},
 		{
 			name: "repository error",
-			setup: func(repo *mocks.MockChatRepository) {
+			setup: func(repo *mocks.MockChatRepository, publisher *mocks.MockPromptRepository) {
 				repo.EXPECT().
 					CreateChat(gomock.Any(), gomock.Any()).
 					Return(domain.Chat{}, repoErr)
+			},
+			wantErrCode: domain.InternalError,
+		},
+		{
+			name: "publish error",
+			setup: func(repo *mocks.MockChatRepository, publisher *mocks.MockPromptRepository) {
+				repo.EXPECT().
+					CreateChat(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, chat *domain.CreateChat) (domain.Chat, error) {
+						return domain.Chat{
+							ID:     chat.ID,
+							UserID: chat.UserID,
+							Name:   chat.Name,
+						}, nil
+					})
+
+				publisher.EXPECT().
+					PublishRequest(gomock.Any(), gomock.Any()).
+					Return(publishErr)
+
+				repo.EXPECT().
+					DeleteChat(gomock.Any(), gomock.Any()).
+					Return(nil)
 			},
 			wantErrCode: domain.InternalError,
 		},
@@ -78,13 +128,15 @@ func TestLLMService_CreateChat(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			repo := mocks.NewMockChatRepository(ctrl)
-			tt.setup(repo)
+			publisher := mocks.NewMockPromptRepository(ctrl)
+			tt.setup(repo, publisher)
 
-			service := newTestService(repo)
+			service := newTestService(repo, publisher)
 			chat := &domain.CreateChat{
 				UserID: userID,
 				Prompt: prompt,
 				Model:  "gpt-4o",
+				Effort: domain.EffortHigh,
 			}
 
 			got, err := service.CreateChat(context.Background(), chat)
@@ -107,10 +159,6 @@ func TestLLMService_CreateChat(t *testing.T) {
 
 			if got.Name != tt.wantName {
 				t.Errorf("got chat name %q, want %q", got.Name, tt.wantName)
-			}
-
-			if got.Model != "gpt-4o" {
-				t.Errorf("got chat model %q, want %q", got.Model, "gpt-4o")
 			}
 		})
 	}
@@ -141,6 +189,7 @@ func TestLLMService_UpdateChat(t *testing.T) {
 							UserID: userID,
 							Name:   chat.Name,
 							Model:  chat.Model,
+							Effort: chat.Effort,
 						}, nil
 					})
 			},
@@ -149,6 +198,7 @@ func TestLLMService_UpdateChat(t *testing.T) {
 				UserID: userID,
 				Name:   "new name",
 				Model:  "new model",
+				Effort: "low",
 			},
 		},
 		{
@@ -177,11 +227,12 @@ func TestLLMService_UpdateChat(t *testing.T) {
 			repo := mocks.NewMockChatRepository(ctrl)
 			tt.setup(repo)
 
-			service := newTestService(repo)
+			service := newTestService(repo, nil)
 			chat := &domain.UpdateChat{
-				ID:    chatID,
-				Name:  "new name",
-				Model: "new model",
+				ID:     chatID,
+				Name:   "new name",
+				Model:  "new model",
+				Effort: "low",
 			}
 
 			got, err := service.UpdateChat(context.Background(), chat)
@@ -244,7 +295,7 @@ func TestLLMService_DeleteChat(t *testing.T) {
 			repo := mocks.NewMockChatRepository(ctrl)
 			tt.setup(repo)
 
-			service := newTestService(repo)
+			service := newTestService(repo, nil)
 
 			err := service.DeleteChat(context.Background(), chatID)
 			if tt.wantErrCode != "" {
@@ -265,6 +316,7 @@ func TestLLMService_SendMessage(t *testing.T) {
 		ChatID: uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b"),
 		Prompt: "hello",
 		Model:  "gpt-4o",
+		Effort: domain.EffortHigh,
 	}
 
 	tests := []struct {
@@ -312,6 +364,150 @@ func TestLLMService_SendMessage(t *testing.T) {
 
 			if appErr.Code != tt.wantCode {
 				t.Errorf("got error code %q, want %q", appErr.Code, tt.wantCode)
+			}
+		})
+	}
+}
+
+// testMessages returns n messages with sequential IDs.
+func testMessages(n int) []domain.Message {
+	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+	createdAt := time.Date(2026, time.November, 21, 12, 0, 0, 0, time.UTC)
+
+	messages := make([]domain.Message, 0, n)
+
+	for range n {
+		messages = append(messages, domain.Message{
+			ID:        uuid.New(),
+			ChatID:    chatID,
+			Content:   "message",
+			Effort:    domain.EffortMedium,
+			Status:    "completed",
+			CreatedAt: createdAt,
+		})
+	}
+
+	return messages
+}
+
+func TestLLMService_GetMessages(t *testing.T) {
+	var (
+		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+	)
+
+	repoErr := errors.New("repository error")
+	messages := testMessages(2)
+
+	tests := []struct {
+		name         string
+		limit        int
+		page         int
+		messages     []domain.Message
+		repoErr      error
+		wantPage     int
+		wantLimit    int
+		wantMessages []domain.Message
+		wantErrCode  string
+	}{
+		{
+			name:         "success",
+			limit:        10,
+			page:         2,
+			messages:     messages,
+			wantPage:     2,
+			wantLimit:    10,
+			wantMessages: messages,
+		},
+		{
+			name:         "default page and limit",
+			limit:        0,
+			page:         0,
+			messages:     messages,
+			wantPage:     1,
+			wantLimit:    domain.DefaultMessagesLimit,
+			wantMessages: messages,
+		},
+		{
+			name:         "negative page",
+			limit:        10,
+			page:         -5,
+			messages:     messages,
+			wantPage:     1,
+			wantLimit:    10,
+			wantMessages: messages,
+		},
+		{
+			name:      "limit is clamped",
+			limit:     domain.MaxMessagesLimit + 50,
+			page:      1,
+			messages:  nil,
+			wantPage:  1,
+			wantLimit: domain.MaxMessagesLimit,
+		},
+		{
+			name:        "repository error",
+			limit:       10,
+			page:        1,
+			repoErr:     repoErr,
+			wantPage:    1,
+			wantLimit:   10,
+			wantErrCode: domain.InternalError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			repo := mocks.NewMockChatRepository(ctrl)
+
+			repo.EXPECT().
+				GetMessages(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, params *domain.GetMessages) ([]domain.Message, error) {
+					if params.UserID != userID {
+						t.Errorf("got user id %v, want %v", params.UserID, userID)
+					}
+
+					if params.ChatID != chatID {
+						t.Errorf("got chat id %v, want %v", params.ChatID, chatID)
+					}
+
+					if params.Page != tt.wantPage {
+						t.Errorf("got page %d, want %d", params.Page, tt.wantPage)
+					}
+
+					if params.Limit != tt.wantLimit {
+						t.Errorf("got limit %d, want %d", params.Limit, tt.wantLimit)
+					}
+
+					return tt.messages, tt.repoErr
+				})
+
+			service := NewLLMService(repo, nil, &config.LLMConfig{})
+
+			got, err := service.GetMessages(context.Background(), &domain.GetMessages{
+				UserID: userID,
+				ChatID: chatID,
+				Limit:  tt.limit,
+				Page:   tt.page,
+			})
+			if tt.wantErrCode != "" {
+				assertAppError(t, err, tt.wantErrCode)
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if len(got) != len(tt.wantMessages) {
+				t.Fatalf("got %d messages, want %d", len(got), len(tt.wantMessages))
+			}
+
+			for i := range got {
+				if got[i] != tt.wantMessages[i] {
+					t.Errorf("message %d = %+v, want %+v", i, got[i], tt.wantMessages[i])
+				}
 			}
 		})
 	}

@@ -6,8 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -78,11 +80,20 @@ func TestHandler_createChat(t *testing.T) {
 				service.EXPECT().
 					CreateChat(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, chat *domain.CreateChat) (domain.Chat, error) {
+						if chat.Model != "gpt-4o" {
+							t.Errorf("got model %q, want %q", chat.Model, "gpt-4o")
+						}
+
+						if chat.Effort != domain.DefaultEffort {
+							t.Errorf("got effort %q, want %q", chat.Effort, domain.DefaultEffort)
+						}
+
 						return domain.Chat{
 							ID:     chatID,
 							UserID: chat.UserID,
 							Name:   chat.Prompt,
 							Model:  chat.Model,
+							Effort: chat.Effort,
 						}, nil
 					})
 			},
@@ -92,11 +103,53 @@ func TestHandler_createChat(t *testing.T) {
 				UserID:   testUserID,
 				ChatName: "hello",
 				Model:    "gpt-4o",
+				Effort:   domain.DefaultEffort,
+			},
+		},
+		{
+			name: "custom effort",
+			body: `{"prompt":"hello","model":"gpt-4o","effort":"high"}`,
+			setup: func(service *mocks.MockLLMService) {
+				service.EXPECT().
+					CreateChat(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, chat *domain.CreateChat) (domain.Chat, error) {
+						if chat.Effort != domain.EffortHigh {
+							t.Errorf("got effort %q, want %q", chat.Effort, domain.EffortHigh)
+						}
+
+						return domain.Chat{
+							ID:     chatID,
+							UserID: chat.UserID,
+							Name:   chat.Prompt,
+							Model:  chat.Model,
+							Effort: chat.Effort,
+						}, nil
+					})
+			},
+			wantStatus: http.StatusCreated,
+			wantChat: &chatResp{
+				ChatID:   chatID,
+				UserID:   testUserID,
+				ChatName: "hello",
+				Model:    "gpt-4o",
+				Effort:   domain.EffortHigh,
 			},
 		},
 		{
 			name:       "invalid request body",
 			body:       `{}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidRequestBody,
+		},
+		{
+			name:       "missing model",
+			body:       `{"prompt":"hello"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidRequestBody,
+		},
+		{
+			name:       "invalid effort",
+			body:       `{"prompt":"hello","model":"gpt-4o","effort":"turbo"}`,
 			wantStatus: http.StatusBadRequest,
 			wantCode:   domain.InvalidRequestBody,
 		},
@@ -171,7 +224,7 @@ func TestHandler_updateChat(t *testing.T) {
 		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
 	)
 
-	validBody := `{"name":"new name","model":"new model"}`
+	validBody := `{"name":"new name","model":"new model","effort":"low"}`
 
 	tests := []struct {
 		name       string
@@ -195,6 +248,7 @@ func TestHandler_updateChat(t *testing.T) {
 							UserID: userID,
 							Name:   chat.Name,
 							Model:  chat.Model,
+							Effort: chat.Effort,
 						}, nil
 					})
 			},
@@ -204,6 +258,7 @@ func TestHandler_updateChat(t *testing.T) {
 				UserID:   userID,
 				ChatName: "new name",
 				Model:    "new model",
+				Effort:   "low",
 			},
 		},
 		{
@@ -216,7 +271,21 @@ func TestHandler_updateChat(t *testing.T) {
 		{
 			name:       "invalid request body",
 			path:       "/api/v1/chat/" + chatID.String(),
-			body:       `{"model":"new model"}`,
+			body:       `{}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidRequestBody,
+		},
+		{
+			name:       "missing model",
+			path:       "/api/v1/chat/" + chatID.String(),
+			body:       `{"name":"new name","effort":"low"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidRequestBody,
+		},
+		{
+			name:       "invalid effort",
+			path:       "/api/v1/chat/" + chatID.String(),
+			body:       `{"name":"new name","model":"new model","effort":"turbo"}`,
 			wantStatus: http.StatusBadRequest,
 			wantCode:   domain.InvalidRequestBody,
 		},
@@ -388,10 +457,35 @@ func TestHandler_sendMessage(t *testing.T) {
 						ChatID: chatID,
 						Prompt: "hello",
 						Model:  "gpt-4o",
+						Effort: domain.DefaultEffort,
 					}).
 					Return(nil)
 			},
 			wantStatus: http.StatusAccepted,
+		},
+		{
+			name: "custom effort",
+			path: "/api/v1/chat/" + chatID.String() + "/messages",
+			body: `{"prompt":"hello","model":"gpt-4o","effort":"high"}`,
+			setup: func(service *mocks.MockLLMService) {
+				service.EXPECT().
+					PromptMessage(gomock.Any(), domain.PromptMessage{
+						UserID: testUserID,
+						ChatID: chatID,
+						Prompt: "hello",
+						Model:  "gpt-4o",
+						Effort: domain.EffortHigh,
+					}).
+					Return(nil)
+			},
+			wantStatus: http.StatusAccepted,
+		},
+		{
+			name:       "invalid effort",
+			path:       "/api/v1/chat/" + chatID.String() + "/messages",
+			body:       `{"prompt":"hello","model":"gpt-4o","effort":"turbo"}`,
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidRequestBody,
 		},
 		{
 			name:       "invalid chat id",
@@ -447,6 +541,176 @@ func TestHandler_sendMessage(t *testing.T) {
 
 			if tt.wantCode != "" {
 				assertErrorCode(t, rec.Body.Bytes(), tt.wantCode)
+			}
+		})
+	}
+}
+
+func TestHandler_getMessages(t *testing.T) {
+	var (
+		chatID    = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+		createdAt = time.Date(2026, time.November, 21, 12, 0, 0, 0, time.UTC)
+	)
+
+	messages := []domain.Message{
+		{
+			ID:        uuid.MustParse("019a1b2c-3d4e-7f62-8a9b-0c1d2e3f4a5d"),
+			ChatID:    chatID,
+			Content:   "hello",
+			Status:    "completed",
+			CreatedAt: createdAt,
+		},
+		{
+			ID:        uuid.MustParse("019a1b2c-3d4e-7f62-8a9b-0c1d2e3f4a5c"),
+			ChatID:    chatID,
+			Content:   "world",
+			Status:    "pending",
+			CreatedAt: createdAt,
+		},
+	}
+
+	// toResponse converts domain messages to the expected response body.
+	toResponse := func(items []domain.Message) *messagesResp {
+		resp := &messagesResp{
+			ChatID:   chatID,
+			Messages: make([]messageResp, 0, len(items)),
+		}
+
+		for _, message := range items {
+			resp.Messages = append(resp.Messages, messageResp{
+				ID:        message.ID,
+				Content:   message.Content,
+				CreatedAt: message.CreatedAt,
+			})
+		}
+
+		return resp
+	}
+
+	basePath := "/api/v1/chat/" + chatID.String() + "/messages"
+
+	tests := []struct {
+		name       string
+		path       string
+		wantLimit  int
+		wantPage   int
+		messages   []domain.Message
+		serviceErr error
+		wantStatus int
+		wantCode   string
+		wantResp   *messagesResp
+	}{
+		{
+			name:       "success",
+			path:       basePath + "?limit=2&page=1",
+			wantLimit:  2,
+			wantPage:   1,
+			messages:   messages,
+			wantStatus: http.StatusOK,
+			wantResp:   toResponse(messages),
+		},
+		{
+			name:       "second page",
+			path:       basePath + "?limit=1&page=3",
+			wantLimit:  1,
+			wantPage:   3,
+			messages:   nil,
+			wantStatus: http.StatusOK,
+			wantResp:   toResponse(nil),
+		},
+		{
+			name:       "pagination is not set",
+			path:       basePath,
+			messages:   nil,
+			wantStatus: http.StatusOK,
+			wantResp:   toResponse(nil),
+		},
+		{
+			name:       "invalid chat id",
+			path:       "/api/v1/chat/not-a-uuid/messages",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidChatID,
+		},
+		{
+			name:       "invalid limit",
+			path:       basePath + "?limit=101",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidQueryParam,
+		},
+		{
+			name:       "invalid page",
+			path:       basePath + "?page=-1",
+			wantStatus: http.StatusBadRequest,
+			wantCode:   domain.InvalidQueryParam,
+		},
+		{
+			name: "service error",
+			path: basePath,
+			serviceErr: domain.NewAppError(
+				domain.InternalError,
+				"failed to get messages",
+				errors.New("db error"),
+			),
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   domain.InternalError,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			service := mocks.NewMockLLMService(ctrl)
+
+			if tt.wantStatus != http.StatusBadRequest {
+				service.EXPECT().
+					GetMessages(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, params *domain.GetMessages) ([]domain.Message, error) {
+						if params.UserID != testUserID {
+							t.Errorf("got user id %v, want %v", params.UserID, testUserID)
+						}
+
+						if params.ChatID != chatID {
+							t.Errorf("got chat id %v, want %v", params.ChatID, chatID)
+						}
+
+						if params.Page != tt.wantPage {
+							t.Errorf("got page %d, want %d", params.Page, tt.wantPage)
+						}
+
+						if params.Limit != tt.wantLimit {
+							t.Errorf("got limit %d, want %d", params.Limit, tt.wantLimit)
+						}
+
+						return tt.messages, tt.serviceErr
+					})
+			}
+
+			router := newTestRouter(service)
+
+			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("got status %d, want %d", rec.Code, tt.wantStatus)
+			}
+
+			if tt.wantCode != "" {
+				assertErrorCode(t, rec.Body.Bytes(), tt.wantCode)
+				return
+			}
+
+			var got messagesResp
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+
+			if !reflect.DeepEqual(got, *tt.wantResp) {
+				t.Errorf("got response %+v, want %+v", got, *tt.wantResp)
+			}
+
+			if len(tt.wantResp.Messages) == 0 && !strings.Contains(rec.Body.String(), `"messages":[]`) {
+				t.Error("empty messages should be encoded as an empty array")
 			}
 		})
 	}

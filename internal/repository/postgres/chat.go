@@ -18,20 +18,22 @@ type createChat struct {
 	UserID uuid.UUID `db:"user_id"`
 	Name   string    `db:"name"`
 	Model  string    `db:"model"`
+	Effort string    `db:"effort"`
 }
 
 // CreateChat creates a chat and returns it.
 func (r *PostgresRepository) CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error) {
 	const insertChatQuery = `
-		INSERT INTO chats (id, user_id, name, model)
-		VALUES (:id, :user_id, :name, :model)
-		RETURNING id, user_id, name, model, created_at`
+		INSERT INTO chats (id, user_id, name, model, effort)
+		VALUES (:id, :user_id, :name, :model, :effort)
+		RETURNING id, user_id, name, model, effort, created_at`
 
 	params := createChat{
 		ID:     chat.ID,
 		UserID: chat.UserID,
 		Name:   chat.Name,
 		Model:  chat.Model,
+		Effort: chat.Effort,
 	}
 
 	query, args, err := sqlx.Named(insertChatQuery, params)
@@ -45,6 +47,7 @@ func (r *PostgresRepository) CreateChat(ctx context.Context, chat *domain.Create
 		&created.UserID,
 		&created.Name,
 		&created.Model,
+		&created.Effort,
 		&created.CreatedAt,
 	); err != nil {
 		return domain.Chat{}, fmt.Errorf("insert chat: %w", err)
@@ -55,23 +58,25 @@ func (r *PostgresRepository) CreateChat(ctx context.Context, chat *domain.Create
 
 // updateChat contains the data required to update a chat.
 type updateChat struct {
-	ID    uuid.UUID `db:"id"`
-	Name  string    `db:"name"`
-	Model string    `db:"model"`
+	ID     uuid.UUID `db:"id"`
+	Name   string    `db:"name"`
+	Model  string    `db:"model"`
+	Effort string    `db:"effort"`
 }
 
-// UpdateChat updates a chat's name and model and returns it.
+// UpdateChat updates a chat's name, model and effort and returns it.
 func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error) {
 	const updateChatQuery = `
 		UPDATE chats
-		SET name = :name, model = :model
+		SET name = :name, model = :model, effort = :effort
 		WHERE id = :id
-		RETURNING id, user_id, name, model, created_at`
+		RETURNING id, user_id, name, model, effort, created_at`
 
 	params := updateChat{
-		ID:    chat.ID,
-		Name:  chat.Name,
-		Model: chat.Model,
+		ID:     chat.ID,
+		Name:   chat.Name,
+		Model:  chat.Model,
+		Effort: chat.Effort,
 	}
 
 	query, args, err := sqlx.Named(updateChatQuery, params)
@@ -85,6 +90,7 @@ func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.Update
 		&updated.UserID,
 		&updated.Name,
 		&updated.Model,
+		&updated.Effort,
 		&updated.CreatedAt,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -95,6 +101,59 @@ func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.Update
 	}
 
 	return updated, nil
+}
+
+// GetMessages returns messages of a chat ordered by ID.
+func (r *PostgresRepository) GetMessages(
+	ctx context.Context,
+	params *domain.GetMessages,
+) ([]domain.Message, error) {
+	const query = `
+		SELECT id, chat_id, content, model, effort, status, created_at
+		FROM messages
+		WHERE chat_id = $1
+		ORDER BY id
+		LIMIT $2 OFFSET $3`
+
+	rows, err := r.db.QueryxContext(
+		ctx,
+		r.db.Rebind(query),
+		params.ChatID,
+		params.Limit,
+		(params.Page-1)*params.Limit,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("query messages: %w", err)
+	}
+
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	messages := make([]domain.Message, 0, params.Limit)
+
+	for rows.Next() {
+		var message domain.Message
+		if err := rows.Scan(
+			&message.ID,
+			&message.ChatID,
+			&message.Content,
+			&message.Model,
+			&message.Effort,
+			&message.Status,
+			&message.CreatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan message: %w", err)
+		}
+
+		messages = append(messages, message)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate messages: %w", err)
+	}
+
+	return messages, nil
 }
 
 // DeleteChat deletes a chat by ID.

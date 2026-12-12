@@ -20,7 +20,7 @@ type LLMService interface {
 	// CreateChat creates a chat and returns it.
 	CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error)
 
-	// UpdateChat updates a chat's name and model and returns it.
+	// UpdateChat updates a chat's name, model and effort and returns it.
 	UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error)
 
 	// DeleteChat deletes a chat by ID.
@@ -28,6 +28,9 @@ type LLMService interface {
 
 	// PromptMessage publishes a message request event for the LLM worker.
 	PromptMessage(ctx context.Context, message domain.PromptMessage) error
+
+	// GetMessages returns messages of a chat owned by the user.
+	GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error)
 }
 
 // Handler serves the v1 HTTP API.
@@ -67,4 +70,5 @@ func (h *Handler) RegisterRoutes(router gin.IRouter) {
 	api.PATCH("/chat/:id", h.updateChat)
 	api.DELETE("/chat/:id", h.deleteChat)
 	api.POST("/chat/:id/messages", h.sendMessage)
+	api.GET("/chat/:id/messages", h.getMessages)
 }

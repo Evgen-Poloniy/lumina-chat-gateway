@@ -16,6 +16,7 @@ const errorCodeKey = "code"
 var httpStatusMap = map[string]int{
 	domain.Unauthorized:       http.StatusUnauthorized,
 	domain.InvalidRequestBody: http.StatusBadRequest,
+	domain.InvalidQueryParam:  http.StatusBadRequest,
 	domain.InvalidChatID:      http.StatusBadRequest,
 	domain.ChatNotFound:       http.StatusNotFound,
 	domain.InternalError:      http.StatusInternalServerError,

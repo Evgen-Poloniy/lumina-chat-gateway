@@ -1,13 +1,13 @@
 # lumina-chat-gateway
 
 Lumina Gateway is a realtime, event-driven Go service that sits between
-end-users and an LLM backend. The target architecture accepts prompts over REST
-and WebSocket, publishes them to Kafka, and relays LLM response events from
-Redis Pub/Sub back to connected clients.
+end-users and an LLM backend. It accepts prompts over REST, publishes them to
+Kafka, and relays LLM response events from Redis Pub/Sub back to connected
+clients over WebSocket.
 
-Currently implemented: the HTTP server, common health endpoints, CORS and
-security middleware, the v1 REST endpoint for creating chats, and a PostgreSQL
-chat repository. Kafka, WebSocket, and Redis adapters are in progress.
+Implemented adapters: REST API for chats and messages, WebSocket streaming,
+Kafka producer, Redis Pub/Sub subscriber, and a PostgreSQL repository for chats
+and messages.
 
 ## Quick start
 
@@ -22,7 +22,7 @@ make certs
 ```dotenv
 API_HOST=localhost
 API_PORT=8080
-API_KEY=dev-api-key
+IDP_API_KEY=dev-api-key
 
 DB_HOST=localhost
 DB_PORT=5432
@@ -30,13 +30,18 @@ DB_USER=postgres
 DB_PASSWORD=postgres
 DB_NAME=lumina
 SSL_MODE=disable
+
+REDIS_HOST=localhost
+REDIS_PORT=6379
+KAFKA_BOOTSTRAP_SERVERS=localhost:9092
 ```
 
-3. Apply the database migrations, for example:
+3. Apply the database migrations:
 
 ```bash
-PGPASSWORD=postgres psql -h localhost -U postgres -d lumina \
-  -f migrations/000001_create_chats.up.sql
+for file in migrations/*.up.sql; do
+  PGPASSWORD=postgres psql -h localhost -U postgres -d lumina -f "$file"
+done
 ```
 
 4. Run the service:
@@ -58,14 +63,16 @@ certificate.
 | `logger`   | Log level and format (`json` or `text`)                         |
 | `ws`       | WebSocket timeouts, buffer sizes, and max incoming message size |
 | `cors`     | Allowed origins, methods, headers, credentials, and max age     |
+| `auth`     | JWKS URL, allowed signing algorithms, and JWKS refresh intervals |
 | `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |
 | `postgres` | Connection pool settings (max open/idle connections, lifetimes) |
 | `redis`    | Redis Pub/Sub connection and event channel                      |
 | `kafka`    | Brokers, topic, client ID, producer timeouts, and TLS/SASL security |
 
-Required environment variables: `API_HOST`, `API_PORT`, `API_KEY`,
-`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SSL_MODE`.
-`CHAT_NAME_MAX_LENGTH` can override the chat name limit.
+Required environment variables: `API_HOST`, `API_PORT`, `IDP_API_KEY`,
+`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SSL_MODE`,
+`REDIS_HOST`, `REDIS_PORT`, `KAFKA_BOOTSTRAP_SERVERS`. `CHAT_NAME_MAX_LENGTH`
+can override the chat name limit.
 
 Redis settings can be overridden with `REDIS_HOST`, `REDIS_PORT`,
 `REDIS_PASSWORD`, `REDIS_DB`, `REDIS_EVENT_CHANNEL`, `REDIS_DIAL_TIMEOUT`,
@@ -85,22 +92,30 @@ Kafka security is configured with `KAFKA_SECURITY_PROTOCOL` (`PLAINTEXT`, `SSL`,
 
 ## Endpoints
 
-| Method | Path                   | Description        |
-|--------|------------------------|--------------------|
-| GET    | `/healthz`             | Liveness probe     |
-| GET    | `/readyz`              | Readiness probe    |
-| POST   | `/api/v1/chat/create`  | Create a chat      |
+| Method | Path                       | Description        |
+|--------|----------------------------|--------------------|
+| GET    | `/healthz`                 | Liveness probe     |
+| GET    | `/readyz`                  | Readiness probe    |
+| POST   | `/api/v1/chat`             | Create a chat and send the first prompt |
+| PATCH  | `/api/v1/chat/{id}`        | Update a chat      |
+| DELETE | `/api/v1/chat/{id}`        | Delete a chat      |
+| POST   | `/api/v1/chat/{id}/messages` | Send a message   |
+| GET    | `/api/v1/chat/{id}/messages` | Get chat messages |
+| GET    | `/api/v1/ws`               | WebSocket streaming |
+
+All `/api/v1` REST endpoints require `Authorization: Bearer <JWT>`; the user ID
+is taken from the token subject. Health endpoints are public.
 
 ### Create chat
 
 ```http
-POST /api/v1/chat/create
+POST /api/v1/chat
 Content-Type: application/json
 
 {
-  "user_id": "b6f6c2f0-6f6f-4f6f-8f6f-6f6f6f6f6f6f",
   "prompt": "Explain Go interfaces",
-  "model": "gpt-4o"
+  "model": "model-name",
+  "effort": "medium"
 }
 ```
 
@@ -111,20 +126,130 @@ Content-Type: application/json
   "chat_id": "3d0f5c1e-7a2b-4c8d-9e1f-2a3b4c5d6e7f",
   "user_id": "b6f6c2f0-6f6f-4f6f-8f6f-6f6f6f6f6f6f",
   "chat_name": "Explain Go interfaces",
-  "model": "gpt-4o"
+  "model": "model-name",
+  "effort": "medium"
 }
 ```
 
 The chat name is generated from the prompt and truncated to
 `llm.chat_name_max_length` runes.
 
+`model` selects the model for the prompt, and `effort` is an optional generation
+budget:
+
+| Effort   | Description                              |
+|----------|------------------------------------------|
+| `low`    | Minimal budget, fastest response         |
+| `medium` | Balanced budget (default)                |
+| `high`   | Larger budget, most thorough response    |
+
+The gateway does not accept sampling parameters. It forwards `effort` to the LLM
+worker, which maps it to the concrete model parameters. Mode presets
+(`fast`/`medium`/`hard`) and a separate thinking mode are not supported: the
+model has no such switches.
+
+Creating a chat also publishes the first prompt with the selected `model` and
+`effort`. If publishing fails, the chat is removed and an error is returned.
+
+### Update chat
+
+```http
+PATCH /api/v1/chat/{chat_id}
+Content-Type: application/json
+
+{
+  "name": "New chat name",
+  "model": "model-name",
+  "effort": "high"
+}
+```
+
+```http
+200 OK
+
+{
+  "chat_id": "3d0f5c1e-7a2b-4c8d-9e1f-2a3b4c5d6e7f",
+  "user_id": "b6f6c2f0-6f6f-4f6f-8f6f-6f6f6f6f6f6f",
+  "chat_name": "New chat name",
+  "model": "model-name",
+  "effort": "high"
+}
+```
+
+The chat stores its current `model` and `effort`, so they can be shown when the
+chat is loaded. All three fields are required.
+
+### Send message
+
+```http
+POST /api/v1/chat/{chat_id}/messages
+Content-Type: application/json
+
+{
+  "prompt": "Explain Go interfaces",
+  "model": "model-name",
+  "effort": "medium"
+}
+```
+
+```http
+202 Accepted
+```
+
+`prompt` and `model` are required. `effort` is optional and defaults to
+`medium`; allowed values are `low`, `medium` and `high`.
+
+### Get chat messages
+
+```http
+GET /api/v1/chat/{chat_id}/messages?limit=50&page=1
+```
+
+`limit` is 1..100 (default 50) and `page` is 1-based (default 1). Response:
+
+```http
+200 OK
+
+{
+  "chat_id": "3d0f5c1e-7a2b-4c8d-9e1f-2a3b4c5d6e7f",
+  "messages": [
+    {
+      "id": "019a1b2c-3d4e-7f62-8a9b-0c1d2e3f4a5d",
+      "content": "Explain Go interfaces",
+      "created_at": "2026-11-21T12:00:00Z"
+    }
+  ]
+}
+```
+
+Messages are ordered by ID; each message stores its `model` and `effort`, which
+are not returned by this endpoint.
+
+### WebSocket
+
+```http
+GET /api/v1/ws
+```
+
+After the upgrade, the client sends the access token as the first message:
+
+```json
+{ "token": "<JWT>" }
+```
+
+The server authenticates the token, registers the connection, and pushes LLM
+events (`user_id`, `chat_id`, `token`) to every connection of that user.
+Clients that do not keep up with the event stream are disconnected.
+
 ## How it works
 
 Target request lifecycle:
 
 1. Client connects to the server by WebSocket.
-2. Client sends a prompt via the `POST` REST endpoint.
-3. Gateway publishes a **request event** to the Kafka topic `llm.requests`.
+2. Client creates a chat with the first prompt, model, and effort, or sends a
+   message to an existing chat via the `POST` REST endpoint.
+3. Gateway stores the chat and publishes a **request event** to the Kafka topic
+   `llm.requests`.
 4. An external LLM worker consumes the event and publishes **response events**
    to the single Redis Pub/Sub channel `events:llm` (configurable via
    `redis.channel` / `REDIS_EVENT_CHANNEL`).
@@ -144,6 +269,6 @@ Target request lifecycle:
 - Go
 - Gin for the HTTP API
 - PostgreSQL via sqlx
-- WebSocket for streaming (in progress)
-- Redis via go-redis (in progress)
-- Apache Kafka via confluent-kafka-go (in progress)
+- WebSocket via gorilla/websocket
+- Redis via go-redis for Pub/Sub
+- Apache Kafka via segmentio/kafka-go

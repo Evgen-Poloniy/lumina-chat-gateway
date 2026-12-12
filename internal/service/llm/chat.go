@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// CreateChat creates a chat and returns it.
+// CreateChat creates a chat and publishes its first prompt.
 // The chat name is generated from the prompt and limited to the configured length.
 func (s *LLMService) CreateChat(ctx context.Context, chat *domain.CreateChat) (domain.Chat, error) {
 	chat.ID, _ = uuid.NewV7()
@@ -24,10 +24,28 @@ func (s *LLMService) CreateChat(ctx context.Context, chat *domain.CreateChat) (d
 		)
 	}
 
+	err = s.publisher.PublishRequest(ctx, domain.PromptMessage{
+		UserID: created.UserID,
+		ChatID: created.ID,
+		Prompt: chat.Prompt,
+		Model:  chat.Model,
+		Effort: chat.Effort,
+	})
+	if err != nil {
+		// The chat has no messages yet, so remove it to let the client retry.
+		_ = s.chatRepository.DeleteChat(ctx, created.ID)
+
+		return domain.Chat{}, domain.NewAppError(
+			domain.InternalError,
+			"failed to send message",
+			err,
+		)
+	}
+
 	return created, nil
 }
 
-// UpdateChat updates a chat's name and model and returns it.
+// UpdateChat updates a chat's name, model and effort and returns it.
 func (s *LLMService) UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error) {
 	updated, err := s.chatRepository.UpdateChat(ctx, chat)
 	if err != nil {
@@ -68,6 +86,38 @@ func (s *LLMService) DeleteChat(ctx context.Context, id uuid.UUID) error {
 	}
 
 	return nil
+}
+
+// GetMessages returns messages of a chat.
+// Messages are ordered by ID, so the client can pass the last received ID as the next cursor.
+// Message IDs are expected to be UUIDv7: their order matches the creation order.
+func (s *LLMService) GetMessages(
+	ctx context.Context,
+	params *domain.GetMessages,
+) ([]domain.Message, error) {
+	query := *params
+	if query.Limit <= 0 {
+		query.Limit = domain.DefaultMessagesLimit
+	}
+
+	if query.Limit > domain.MaxMessagesLimit {
+		query.Limit = domain.MaxMessagesLimit
+	}
+
+	if query.Page <= 0 {
+		query.Page = 1
+	}
+
+	messages, err := s.chatRepository.GetMessages(ctx, &query)
+	if err != nil {
+		return nil, domain.NewAppError(
+			domain.InternalError,
+			"failed to get messages",
+			err,
+		)
+	}
+
+	return messages, nil
 }
 
 // PromptMessage publishes a message request event for the LLM worker.

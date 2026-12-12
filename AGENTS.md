@@ -6,7 +6,7 @@
 backend**. It is a realtime, **event-driven** service that runs four adapters
 at once:
 
-- a **REST API** — accepts requests and manages sessions;
+- a **REST API** — manages chats and messages;
 - a **WebSocket** server — streams LLM events to connected clients;
 - a **Kafka producer** — publishes user prompts as request events for the LLM
   worker;
@@ -34,14 +34,15 @@ at once:
 - **Mocks** — uber-go/mock (`gomock` + `mockgen`), generated from interfaces via
   `//go:generate` and `make mocks`.
 - **Database repository** — DATA-DOG/go-sqlmock.
-- **Integration tests** — testcontainers-go.
+- **Integration tests** — testcontainers-go (planned; no `tests/integration`
+  suite yet).
 
 Commands:
 
 - `make unit-test` — unit tests with coverage and `-race`;
-- `make test-race` — all tests with `-race`;
-- `make integration-test` — integration tests in `tests/integration` under the
-  `integration` build tag (testcontainers-go, requires Docker);
+- `go test -race ./...` — all package tests with the race detector;
+- `make integration-test` — integration tests under the `integration` build tag
+  (requires Docker and the `tests/integration` suite, which is not added yet);
 - `make mocks` — regenerate mocks.
 
 ## Requirements

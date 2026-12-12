@@ -17,6 +17,7 @@ type requestEvent struct {
 	ChatID uuid.UUID `json:"chat_id"`
 	Prompt string    `json:"prompt"`
 	Model  string    `json:"model"`
+	Effort string    `json:"effort"`
 }
 
 // PublishRequest publishes a request event for the LLM worker.
@@ -27,6 +28,7 @@ func (r *KafkaRepository) PublishRequest(ctx context.Context, message domain.Pro
 		ChatID: message.ChatID,
 		Prompt: message.Prompt,
 		Model:  message.Model,
+		Effort: message.Effort,
 	})
 	if err != nil {
 		return fmt.Errorf("encode kafka request event: %w", err)

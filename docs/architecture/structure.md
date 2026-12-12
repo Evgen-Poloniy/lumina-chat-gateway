@@ -1,7 +1,5 @@
 # Project structure
 
-Posable architecture example
-
 ```
 lumina-chat-gateway/
 ├── configs/                        # configuration files
@@ -11,32 +9,32 @@ lumina-chat-gateway/
 ├── internal/
 │   ├── config/                     # configuration loading (env, yaml)
 │   ├── domain/                     # entities and business rules (no dependencies)
-│   │   ├── prompt.go               # RequestEvent
-│   │   └── event.go                # LLMEvent
-│   ├── server/                     # servers
-│   │   ├── http/
-│   │   │   └── server.go
-│   │   └── grpc/
-│   │       └── server.go
+│   │   ├── chat.go                 # chat and message entities
+│   │   ├── prompt.go               # PromptMessage and effort levels
+│   │   ├── event.go                # LLMEvent
+│   │   ├── error.go                # domain errors
+│   │   └── error_code.go           # application error codes
+│   ├── server/
+│   │   └── http/
+│   │       └── server.go           # HTTP server and graceful shutdown
 │   ├── service/                    # orchestration business logic
-│   │   ├── service_1
-│   │   └── service_2
+│   │   ├── event/                  # LLM event forwarding
+│   │   └── llm/                    # chat and message operations
 │   ├── transport/                  # edge adapters (driving)
-│   │   ├── http/                   # HTTP: POST prompt, session management
-│   │   │   └── v1/                 # API versioning
-│   │   │       └── handler.go   
-│   │   └── ws/                     # WebSocket server, client hub
-│   │       ├── hub.go              # active connections registry
-│   │       └── client.go
-│   └── repository/                 # repository
-│       ├── kafka/                  # Kafka broker repository
-│       ├── redis/                  # Cache/pub-sub Redis repository
-│       ├── postgres/               # Postgres database repository
-│       └── others_repositories/
-├── pkg/                            # reusable packages (if needed)
-├── docs/                           # documentation for agents
-│   └── api/                        # Swagger documentation
-├── migrations                      # Database migrations  
+│   │   ├── http/
+│   │   │   ├── common/             # health endpoints
+│   │   │   ├── middleware/         # auth, CORS, logging, error handling
+│   │   │   ├── v1/                 # versioned REST API
+│   │   │   └── router.go           # router assembly
+│   │   └── ws/
+│   │       └── v1/                 # WebSocket handler and client hub
+│   └── repository/                 # repository (driven adapters)
+│       ├── kafka/                  # Kafka request-event producer
+│       ├── postgres/               # PostgreSQL chat and message repository
+│       └── redis/                  # Redis Pub/Sub event subscriber
+├── docs/                           # documentation
+│   └── architecture/
+├── migrations/                     # database migrations
 ├── go.mod
 └── go.sum
 ```

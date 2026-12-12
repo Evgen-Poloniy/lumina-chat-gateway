@@ -13,6 +13,7 @@ type Chat struct {
 	UserID    uuid.UUID
 	Name      string
 	Model     string
+	Effort    string
 	CreatedAt time.Time
 }
 
@@ -21,15 +22,43 @@ type CreateChat struct {
 	ID     uuid.UUID
 	UserID uuid.UUID
 	Name   string
-	Model  string
 	Prompt string
+	Model  string
+	Effort string
 }
 
 // UpdateChat contains the fields of a chat that can be updated.
 type UpdateChat struct {
-	ID    uuid.UUID
-	Name  string
-	Model string
+	ID     uuid.UUID
+	Name   string
+	Model  string
+	Effort string
+}
+
+// Message represents a message of a chat.
+type Message struct {
+	ID        uuid.UUID
+	ChatID    uuid.UUID
+	Content   string
+	Model     string
+	Effort    string
+	Status    string
+	CreatedAt time.Time
+}
+
+const (
+	// DefaultMessagesLimit is the page size used when the client does not set one.
+	DefaultMessagesLimit = 50
+	// MaxMessagesLimit is the maximum allowed page size.
+	MaxMessagesLimit = 100
+)
+
+// GetMessages contains the parameters for getting chat messages.
+type GetMessages struct {
+	UserID uuid.UUID
+	ChatID uuid.UUID
+	Limit  int
+	Page   int
 }
 
 // MakeChatName returns a chat name from the prompt limited to maxLength runes.

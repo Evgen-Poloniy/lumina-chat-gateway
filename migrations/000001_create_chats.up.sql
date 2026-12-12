@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS chats (
     user_id    UUID        NOT NULL,
     name       TEXT        NOT NULL,
     model      TEXT        NOT NULL,
+    effort     VARCHAR(16) NOT NULL DEFAULT 'medium'
+                           CHECK (effort IN ('low', 'medium', 'high')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
