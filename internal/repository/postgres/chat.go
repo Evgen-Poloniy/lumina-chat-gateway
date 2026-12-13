@@ -59,6 +59,7 @@ func (r *PostgresRepository) CreateChat(ctx context.Context, chat *domain.Create
 // updateChat contains the data required to update a chat.
 type updateChat struct {
 	ID     uuid.UUID `db:"id"`
+	UserID uuid.UUID `db:"user_id"`
 	Name   string    `db:"name"`
 	Model  string    `db:"model"`
 	Effort string    `db:"effort"`
@@ -69,11 +70,12 @@ func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.Update
 	const updateChatQuery = `
 		UPDATE chats
 		SET name = :name, model = :model, effort = :effort
-		WHERE id = :id
+		WHERE id = :id AND user_id = :user_id
 		RETURNING id, user_id, name, model, effort, created_at`
 
 	params := updateChat{
 		ID:     chat.ID,
+		UserID: chat.UserID,
 		Name:   chat.Name,
 		Model:  chat.Model,
 		Effort: chat.Effort,
@@ -103,11 +105,27 @@ func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.Update
 	return updated, nil
 }
 
-// GetMessages returns messages of a chat ordered by ID.
+// GetMessages returns messages of a chat owned by the user, ordered by ID.
 func (r *PostgresRepository) GetMessages(
 	ctx context.Context,
 	params *domain.GetMessages,
 ) ([]domain.Message, error) {
+	const ownedQuery = `SELECT EXISTS (SELECT 1 FROM chats WHERE id = $1 AND user_id = $2)`
+
+	var owned bool
+	if err := r.db.QueryRowxContext(
+		ctx,
+		r.db.Rebind(ownedQuery),
+		params.ChatID,
+		params.UserID,
+	).Scan(&owned); err != nil {
+		return nil, fmt.Errorf("check chat owner: %w", err)
+	}
+
+	if !owned {
+		return nil, domain.ErrChatNotFound
+	}
+
 	const query = `
 		SELECT id, chat_id, content, model, effort, status, created_at
 		FROM messages
@@ -215,11 +233,11 @@ func (r *PostgresRepository) GetChats(ctx context.Context, params *domain.GetCha
 	return chats, nil
 }
 
-// DeleteChat deletes a chat by ID.
-func (r *PostgresRepository) DeleteChat(ctx context.Context, id uuid.UUID) error {
-	const deleteChatQuery = `DELETE FROM chats WHERE id = $1`
+// DeleteChat deletes a chat owned by the user.
+func (r *PostgresRepository) DeleteChat(ctx context.Context, id, userID uuid.UUID) error {
+	const deleteChatQuery = `DELETE FROM chats WHERE id = $1 AND user_id = $2`
 
-	result, err := r.db.ExecContext(ctx, r.db.Rebind(deleteChatQuery), id)
+	result, err := r.db.ExecContext(ctx, r.db.Rebind(deleteChatQuery), id, userID)
 	if err != nil {
 		return fmt.Errorf("delete chat: %w", err)
 	}

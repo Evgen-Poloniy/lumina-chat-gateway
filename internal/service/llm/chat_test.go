@@ -118,7 +118,7 @@ func TestLLMService_CreateChat(t *testing.T) {
 					Return(publishErr)
 
 				repo.EXPECT().
-					DeleteChat(gomock.Any(), gomock.Any()).
+					DeleteChat(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			wantErrCode: domain.InternalError,
@@ -231,6 +231,7 @@ func TestLLMService_UpdateChat(t *testing.T) {
 			service := newTestService(repo, nil)
 			chat := &domain.UpdateChat{
 				ID:     chatID,
+				UserID: userID,
 				Name:   "new name",
 				Model:  "new model",
 				Effort: "low",
@@ -254,7 +255,11 @@ func TestLLMService_UpdateChat(t *testing.T) {
 }
 
 func TestLLMService_DeleteChat(t *testing.T) {
-	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+	var (
+		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
+		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
+	)
+
 	repoErr := errors.New("repository error")
 
 	tests := []struct {
@@ -266,7 +271,7 @@ func TestLLMService_DeleteChat(t *testing.T) {
 			name: "success",
 			setup: func(repo *mocks.MockChatRepository) {
 				repo.EXPECT().
-					DeleteChat(gomock.Any(), chatID).
+					DeleteChat(gomock.Any(), chatID, userID).
 					Return(nil)
 			},
 		},
@@ -274,7 +279,7 @@ func TestLLMService_DeleteChat(t *testing.T) {
 			name: "chat not found",
 			setup: func(repo *mocks.MockChatRepository) {
 				repo.EXPECT().
-					DeleteChat(gomock.Any(), chatID).
+					DeleteChat(gomock.Any(), chatID, userID).
 					Return(domain.ErrChatNotFound)
 			},
 			wantErrCode: domain.ChatNotFound,
@@ -283,7 +288,7 @@ func TestLLMService_DeleteChat(t *testing.T) {
 			name: "repository error",
 			setup: func(repo *mocks.MockChatRepository) {
 				repo.EXPECT().
-					DeleteChat(gomock.Any(), chatID).
+					DeleteChat(gomock.Any(), chatID, userID).
 					Return(repoErr)
 			},
 			wantErrCode: domain.InternalError,
@@ -298,7 +303,7 @@ func TestLLMService_DeleteChat(t *testing.T) {
 
 			service := newTestService(repo, nil)
 
-			err := service.DeleteChat(context.Background(), chatID)
+			err := service.DeleteChat(context.Background(), chatID, userID)
 			if tt.wantErrCode != "" {
 				assertAppError(t, err, tt.wantErrCode)
 				return
@@ -444,6 +449,15 @@ func TestLLMService_GetMessages(t *testing.T) {
 			messages:  nil,
 			wantPage:  1,
 			wantLimit: domain.MaxPageLimit,
+		},
+		{
+			name:        "chat not found",
+			limit:       10,
+			page:        1,
+			repoErr:     domain.ErrChatNotFound,
+			wantPage:    1,
+			wantLimit:   10,
+			wantErrCode: domain.ChatNotFound,
 		},
 		{
 			name:        "repository error",

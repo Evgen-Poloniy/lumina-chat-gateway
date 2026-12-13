@@ -58,17 +58,17 @@ func (mr *MockLLMServiceMockRecorder) CreateChat(ctx, chat any) *gomock.Call {
 }
 
 // DeleteChat mocks base method.
-func (m *MockLLMService) DeleteChat(ctx context.Context, id uuid.UUID) error {
+func (m *MockLLMService) DeleteChat(ctx context.Context, id, userID uuid.UUID) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteChat", ctx, id)
+	ret := m.ctrl.Call(m, "DeleteChat", ctx, id, userID)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // DeleteChat indicates an expected call of DeleteChat.
-func (mr *MockLLMServiceMockRecorder) DeleteChat(ctx, id any) *gomock.Call {
+func (mr *MockLLMServiceMockRecorder) DeleteChat(ctx, id, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteChat", reflect.TypeOf((*MockLLMService)(nil).DeleteChat), ctx, id)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteChat", reflect.TypeOf((*MockLLMService)(nil).DeleteChat), ctx, id, userID)
 }
 
 // GetChats mocks base method.

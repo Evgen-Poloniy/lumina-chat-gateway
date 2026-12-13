@@ -30,6 +30,7 @@ type CreateChat struct {
 // UpdateChat contains the fields of a chat that can be updated.
 type UpdateChat struct {
 	ID     uuid.UUID
+	UserID uuid.UUID
 	Name   string
 	Model  string
 	Effort string

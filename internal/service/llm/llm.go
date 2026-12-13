@@ -19,8 +19,8 @@ type ChatRepository interface {
 	// UpdateChat updates a chat's name, model and effort and returns it.
 	UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error)
 
-	// DeleteChat deletes a chat by ID.
-	DeleteChat(ctx context.Context, id uuid.UUID) error
+	// DeleteChat deletes a chat owned by the user.
+	DeleteChat(ctx context.Context, id, userID uuid.UUID) error
 
 	// GetMessages returns messages of a chat ordered by ID, using limit and page.
 	GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error)

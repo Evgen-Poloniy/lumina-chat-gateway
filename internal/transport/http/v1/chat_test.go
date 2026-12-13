@@ -243,6 +243,10 @@ func TestHandler_updateChat(t *testing.T) {
 				service.EXPECT().
 					UpdateChat(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, chat *domain.UpdateChat) (domain.Chat, error) {
+						if chat.UserID != testUserID {
+							t.Errorf("got user id %v, want %v", chat.UserID, testUserID)
+						}
+
 						return domain.Chat{
 							ID:     chat.ID,
 							UserID: userID,
@@ -360,7 +364,7 @@ func TestHandler_deleteChat(t *testing.T) {
 			path: "/api/v1/chat/" + chatID.String(),
 			setup: func(service *mocks.MockLLMService) {
 				service.EXPECT().
-					DeleteChat(gomock.Any(), chatID).
+					DeleteChat(gomock.Any(), chatID, testUserID).
 					Return(nil)
 			},
 			wantStatus: http.StatusNoContent,
@@ -376,7 +380,7 @@ func TestHandler_deleteChat(t *testing.T) {
 			path: "/api/v1/chat/" + chatID.String(),
 			setup: func(service *mocks.MockLLMService) {
 				service.EXPECT().
-					DeleteChat(gomock.Any(), chatID).
+					DeleteChat(gomock.Any(), chatID, testUserID).
 					Return(domain.NewAppError(
 						domain.ChatNotFound,
 						"chat not found",
@@ -391,7 +395,7 @@ func TestHandler_deleteChat(t *testing.T) {
 			path: "/api/v1/chat/" + chatID.String(),
 			setup: func(service *mocks.MockLLMService) {
 				service.EXPECT().
-					DeleteChat(gomock.Any(), chatID).
+					DeleteChat(gomock.Any(), chatID, testUserID).
 					Return(domain.NewAppError(
 						domain.InternalError,
 						"failed to delete chat",

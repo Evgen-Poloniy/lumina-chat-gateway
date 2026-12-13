@@ -33,7 +33,7 @@ func (s *LLMService) CreateChat(ctx context.Context, chat *domain.CreateChat) (d
 	})
 	if err != nil {
 		// The chat has no messages yet, so remove it to let the client retry.
-		_ = s.chatRepository.DeleteChat(ctx, created.ID)
+		_ = s.chatRepository.DeleteChat(ctx, created.ID, created.UserID)
 
 		return domain.Chat{}, domain.NewAppError(
 			domain.InternalError,
@@ -67,9 +67,9 @@ func (s *LLMService) UpdateChat(ctx context.Context, chat *domain.UpdateChat) (d
 	return updated, nil
 }
 
-// DeleteChat deletes a chat by ID.
-func (s *LLMService) DeleteChat(ctx context.Context, id uuid.UUID) error {
-	if err := s.chatRepository.DeleteChat(ctx, id); err != nil {
+// DeleteChat deletes a chat owned by the user.
+func (s *LLMService) DeleteChat(ctx context.Context, id, userID uuid.UUID) error {
+	if err := s.chatRepository.DeleteChat(ctx, id, userID); err != nil {
 		if errors.Is(err, domain.ErrChatNotFound) {
 			return domain.NewAppError(
 				domain.ChatNotFound,
@@ -106,6 +106,14 @@ func (s *LLMService) GetMessages(
 
 	messages, err := s.chatRepository.GetMessages(ctx, &query)
 	if err != nil {
+		if errors.Is(err, domain.ErrChatNotFound) {
+			return nil, domain.NewAppError(
+				domain.ChatNotFound,
+				"chat not found",
+				err,
+			)
+		}
+
 		return nil, domain.NewAppError(
 			domain.InternalError,
 			"failed to get messages",

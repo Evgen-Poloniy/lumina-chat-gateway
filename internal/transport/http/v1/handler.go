@@ -23,8 +23,8 @@ type LLMService interface {
 	// UpdateChat updates a chat's name, model and effort and returns it.
 	UpdateChat(ctx context.Context, chat *domain.UpdateChat) (domain.Chat, error)
 
-	// DeleteChat deletes a chat by ID.
-	DeleteChat(ctx context.Context, id uuid.UUID) error
+	// DeleteChat deletes a chat owned by the user.
+	DeleteChat(ctx context.Context, id, userID uuid.UUID) error
 
 	// PromptMessage publishes a message request event for the LLM worker.
 	PromptMessage(ctx context.Context, message domain.PromptMessage) error
