@@ -61,7 +61,7 @@ certificate.
 |------------|-----------------------------------------------------------------|
 | `server`   | Host, port, timeouts, limits, TLS certificate and key files     |
 | `logger`   | Log level and format (`json` or `text`)                         |
-| `ws`       | WebSocket timeouts, buffer sizes, and max incoming message size |
+| `ws`       | WebSocket auth/write timeouts, ping interval, pong timeout, buffer sizes, and max incoming message size |
 | `cors`     | Allowed origins, methods, headers, credentials, and max age     |
 | `auth`     | JWKS URL, allowed signing algorithms, and JWKS refresh intervals |
 | `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |
@@ -268,6 +268,11 @@ After the upgrade, the client sends the access token as the first message:
 The server authenticates the token, registers the connection, and pushes LLM
 events (`user_id`, `chat_id`, `token`) to every connection of that user.
 Clients that do not keep up with the event stream are disconnected.
+
+The server sends ping frames every `ws.ping_interval` and expects a pong within
+`ws.pong_timeout`; otherwise the connection is closed. When the access token
+expires, the server closes the connection with code `4401` and reason
+`access token expired`; the client should reconnect with a fresh token.
 
 ## How it works
 

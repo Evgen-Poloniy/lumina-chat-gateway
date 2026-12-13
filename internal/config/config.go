@@ -33,6 +33,8 @@ type ServerConfig struct {
 type WSConfig struct {
 	AuthTimeout     time.Duration `yaml:"auth_timeout" env-default:"10s" validate:"gt=0"`
 	WriteTimeout    time.Duration `yaml:"write_timeout" env-default:"10s" validate:"gt=0"`
+	PingInterval    time.Duration `yaml:"ping_interval" env-default:"30s" validate:"gt=0"`
+	PongTimeout     time.Duration `yaml:"pong_timeout" env-default:"60s" validate:"gt=0"`
 	ReadBufferSize  int           `yaml:"read_buffer_size" env-default:"1024" validate:"gt=0"`
 	WriteBufferSize int           `yaml:"write_buffer_size" env-default:"1024" validate:"gt=0"`
 	MaxMessageSize  int64         `yaml:"max_message_size" env-default:"4096" validate:"gt=0"`

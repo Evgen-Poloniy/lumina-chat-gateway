@@ -17,6 +17,8 @@ logger:
 ws:
   auth_timeout: 10s
   write_timeout: 10s
+  ping_interval: 30s
+  pong_timeout: 60s
   read_buffer_size: 1024
   write_buffer_size: 1024
   max_message_size: 4096

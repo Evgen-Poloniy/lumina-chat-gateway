@@ -112,7 +112,7 @@ func (h *Handler) Upgrade(c *gin.Context) {
 		return
 	}
 
-	userID, err := h.authenticate(conn)
+	userID, expiresAt, err := h.authenticate(conn)
 	if err != nil {
 		logWarn(entry, fmt.Sprintf("websocket authentication failed: %v", err))
 
@@ -129,6 +129,15 @@ func (h *Handler) Upgrade(c *gin.Context) {
 
 	go h.writeEvents(userEntry, client)
 
+	if !expiresAt.IsZero() {
+		timer := time.AfterFunc(time.Until(expiresAt), func() {
+			logInfo(userEntry, "websocket access token expired")
+
+			h.closeClient(client, unauthorizedCloseCode, "access token expired")
+		})
+		defer timer.Stop()
+	}
+
 	logInfo(userEntry, "websocket client connected")
 
 	h.listen(userEntry, conn)
@@ -136,8 +145,12 @@ func (h *Handler) Upgrade(c *gin.Context) {
 	logInfo(userEntry, "websocket client disconnected")
 }
 
-// writeEvents sends queued events to the client until the connection is closed.
+// writeEvents sends queued events and ping frames to the client until the connection is closed.
 func (h *Handler) writeEvents(entry *logrus.Entry, client *client) {
+	ticker := time.NewTicker(h.wsConfig.PingInterval)
+
+	defer ticker.Stop()
+
 	for {
 		select {
 		case <-client.ctx.Done():
@@ -159,14 +172,27 @@ func (h *Handler) writeEvents(entry *logrus.Entry, client *client) {
 
 				return
 			}
+		case <-ticker.C:
+			err := client.conn.WriteControl(
+				websocket.PingMessage,
+				nil,
+				time.Now().Add(h.wsConfig.WriteTimeout),
+			)
+			if err != nil {
+				logError(entry, fmt.Sprintf("failed to send websocket ping: %v", err))
+
+				client.stop()
+
+				return
+			}
 		}
 	}
 }
 
 // authenticate reads the first client message and validates the access token from it.
-func (h *Handler) authenticate(conn *websocket.Conn) (uuid.UUID, error) {
+func (h *Handler) authenticate(conn *websocket.Conn) (uuid.UUID, time.Time, error) {
 	if err := conn.SetReadDeadline(time.Now().Add(h.wsConfig.AuthTimeout)); err != nil {
-		return uuid.Nil, fmt.Errorf("set authentication deadline: %w", err)
+		return uuid.Nil, time.Time{}, fmt.Errorf("set authentication deadline: %w", err)
 	}
 
 	defer func() {
@@ -175,23 +201,23 @@ func (h *Handler) authenticate(conn *websocket.Conn) (uuid.UUID, error) {
 
 	_, payload, err := conn.ReadMessage()
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("read authentication message: %w", err)
+		return uuid.Nil, time.Time{}, fmt.Errorf("read authentication message: %w", err)
 	}
 
 	var req authRequest
 	if err := json.Unmarshal(payload, &req); err != nil {
-		return uuid.Nil, fmt.Errorf("decode authentication message: %w", err)
+		return uuid.Nil, time.Time{}, fmt.Errorf("decode authentication message: %w", err)
 	}
 
 	if req.Token == "" {
-		return uuid.Nil, domain.ErrMissingAccessToken
+		return uuid.Nil, time.Time{}, domain.ErrMissingAccessToken
 	}
 
 	return h.validateToken(req.Token)
 }
 
-// validateToken verifies the access token with the JWKS key set and returns the user ID.
-func (h *Handler) validateToken(rawToken string) (uuid.UUID, error) {
+// validateToken verifies the access token and returns the user ID and expiration time.
+func (h *Handler) validateToken(rawToken string) (uuid.UUID, time.Time, error) {
 	methods := h.authConfig.SigningAlgorithms
 	if len(methods) == 0 {
 		methods = middleware.AllowedSigningMethods
@@ -207,25 +233,39 @@ func (h *Handler) validateToken(rawToken string) (uuid.UUID, error) {
 		jwt.WithExpirationRequired(),
 	)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("parse access token: %w", err)
+		return uuid.Nil, time.Time{}, fmt.Errorf("parse access token: %w", err)
+	}
+
+	expiration, err := claims.GetExpirationTime()
+	if err != nil {
+		return uuid.Nil, time.Time{}, fmt.Errorf("get token expiration: %w", err)
+	}
+
+	if expiration == nil {
+		return uuid.Nil, time.Time{}, domain.ErrMissingAccessTokenSubject
 	}
 
 	subject, ok := claims["sub"].(string)
 	if !ok || subject == "" {
-		return uuid.Nil, domain.ErrMissingAccessTokenSubject
+		return uuid.Nil, time.Time{}, domain.ErrMissingAccessTokenSubject
 	}
 
 	userID, err := uuid.Parse(subject)
 	if err != nil {
-		return uuid.Nil, domain.ErrInvalidAccessTokenSubject
+		return uuid.Nil, time.Time{}, domain.ErrInvalidAccessTokenSubject
 	}
 
-	return userID, nil
+	return userID, expiration.Time, nil
 }
 
 // listen reads messages from the client until the connection is closed.
 func (h *Handler) listen(entry *logrus.Entry, conn *websocket.Conn) {
 	conn.SetReadLimit(h.wsConfig.MaxMessageSize)
+
+	_ = conn.SetReadDeadline(time.Now().Add(h.wsConfig.PongTimeout))
+	conn.SetPongHandler(func(string) error {
+		return conn.SetReadDeadline(time.Now().Add(h.wsConfig.PongTimeout))
+	})
 
 	for {
 		_, _, err := conn.ReadMessage()
@@ -249,6 +289,17 @@ func (h *Handler) listen(entry *logrus.Entry, conn *websocket.Conn) {
 			return
 		}
 	}
+}
+
+// closeClient sends a close frame with the given code and stops the client.
+func (h *Handler) closeClient(c *client, code int, reason string) {
+	_ = c.conn.WriteControl(
+		websocket.CloseMessage,
+		websocket.FormatCloseMessage(code, reason),
+		time.Now().Add(h.wsConfig.WriteTimeout),
+	)
+
+	c.stop()
 }
 
 // reject notifies the client about failed authentication and closes the connection.
