@@ -43,7 +43,8 @@ Commands:
 - `go test -race ./...` — all package tests with the race detector;
 - `make integration-test` — integration tests under the `integration` build tag
   (requires Docker and the `tests/integration` suite, which is not added yet);
-- `make mocks` — regenerate mocks.
+- `make mocks` — regenerate mocks;
+- `make swag-init` — regenerate the OpenAPI docs under `docs/api`.
 
 ## Requirements
 

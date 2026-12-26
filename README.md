@@ -103,6 +103,8 @@ Kafka security is configured with `KAFKA_SECURITY_PROTOCOL` (`PLAINTEXT`, `SSL`,
 | POST   | `/api/v1/chat/{id}/messages` | Send a message   |
 | GET    | `/api/v1/chat/{id}/messages` | Get chat messages |
 | GET    | `/api/v1/ws`               | WebSocket streaming |
+| GET    | `/swagger.json`            | OpenAPI specification |
+| GET    | `/docs`                    | Swagger UI (redirect) |
 
 All `/api/v1` REST endpoints require `Authorization: Bearer <JWT>`; the user ID
 is taken from the token subject. Health endpoints are public.
@@ -273,6 +275,14 @@ The server sends ping frames every `ws.ping_interval` and expects a pong within
 `ws.pong_timeout`; otherwise the connection is closed. When the access token
 expires, the server closes the connection with code `4401` and reason
 `access token expired`; the client should reconnect with a fresh token.
+
+### API documentation
+
+- `GET /docs` — Swagger UI (redirects to `/swagger/index.html`);
+- `GET /swagger.json` — generated OpenAPI specification.
+
+The docs are generated from handler annotations with `make swag-init` and
+committed under `docs/api`.
 
 ## How it works
 

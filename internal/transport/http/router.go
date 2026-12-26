@@ -5,6 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/swagger"
 )
 
 // Routes is implemented by handlers that register their routes on a router.
@@ -27,6 +28,8 @@ func NewRouter(handlers ...Routes) *gin.Engine {
 	for _, handler := range handlers {
 		handler.RegisterRoutes(router)
 	}
+
+	swagger.RegisterRoutes(router)
 
 	return router
 }

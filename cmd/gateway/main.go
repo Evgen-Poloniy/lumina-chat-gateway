@@ -25,6 +25,23 @@ import (
 	ws_v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/ws/v1"
 )
 
+// @title Lumina Chat Gateway API
+// @version 1.0
+// @description API for creating and managing chats with an LLM, sending prompts, and reading message history.
+// @description
+// @description All /api/v1 endpoints require a Bearer JWT in the Authorization header. Users can access only their own chats.
+// @description
+// @description A chat has a name, a model, and an effort level. Creating a chat or sending a message takes a prompt, a model, and an optional effort. Effort selects the generation budget: low, medium (default), or high. Raw sampling parameters such as temperature or top_p are not accepted.
+// @description
+// @description List endpoints accept an optional limit (1..100; when omitted, all items are returned) and a 1-based page (default 1).
+// @description
+// @description Errors are returned as {"code": "...", "message": "..."} with the matching HTTP status.
+// @description
+// @description Real-time LLM events are delivered over WebSocket at /api/v1/ws: connect, send {"token": "<JWT>"} as the first message, then receive event objects.
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Type "Bearer <token>" to authenticate.
 func main() {
 	cfg, err := config.LoadConfig(config.DefaultConfigPath)
 	if err != nil {

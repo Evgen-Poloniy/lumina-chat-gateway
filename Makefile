@@ -50,8 +50,9 @@ migrate:
 .PHONY: migrate
 
 swag-init:
-	swag init -g  $(CMD_API_DIR)/main.go
+	go tool swag init -d ./cmd/gateway,./internal -g main.go -o docs/api --parseInternal
 .PHONY: swag-init
+
 
 linter:
 	golangci-lint run

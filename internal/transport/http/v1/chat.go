@@ -65,6 +65,18 @@ type chatsResp struct {
 }
 
 // createChat handles chat creation requests.
+//
+// @ID createChatV1
+// @Summary Create a chat and send the first prompt
+// @Tags chats
+// @Accept json
+// @Produce json
+// @Param request body createChatReq true "Chat creation request"
+// @Success 201 {object} chatResp
+// @Failure 400 {object} middleware.Error
+// @Failure 500 {object} middleware.Error
+// @Security BearerAuth
+// @Router /api/v1/chat [post]
 func (h *Handler) createChat(c *gin.Context) {
 	var req createChatReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -98,6 +110,20 @@ func (h *Handler) createChat(c *gin.Context) {
 }
 
 // updateChat handles chat update requests.
+//
+// @ID updateChatV1
+// @Summary Update a chat
+// @Tags chats
+// @Accept json
+// @Produce json
+// @Param id path string true "Chat ID"
+// @Param request body updateChatReq true "Chat update request"
+// @Success 200 {object} chatResp
+// @Failure 400 {object} middleware.Error
+// @Failure 404 {object} middleware.Error
+// @Failure 500 {object} middleware.Error
+// @Security BearerAuth
+// @Router /api/v1/chat/{id} [patch]
 func (h *Handler) updateChat(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -137,6 +163,17 @@ func (h *Handler) updateChat(c *gin.Context) {
 }
 
 // deleteChat handles chat deletion requests.
+//
+// @ID deleteChatV1
+// @Summary Delete a chat
+// @Tags chats
+// @Param id path string true "Chat ID"
+// @Success 204
+// @Failure 400 {object} middleware.Error
+// @Failure 404 {object} middleware.Error
+// @Failure 500 {object} middleware.Error
+// @Security BearerAuth
+// @Router /api/v1/chat/{id} [delete]
 func (h *Handler) deleteChat(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -157,6 +194,19 @@ func (h *Handler) deleteChat(c *gin.Context) {
 }
 
 // sendMessage handles message requests and publishes them for the LLM worker.
+//
+// @ID sendMessageV1
+// @Summary Send a message
+// @Tags messages
+// @Accept json
+// @Produce json
+// @Param id path string true "Chat ID"
+// @Param request body sendMessageReq true "Message request"
+// @Success 202
+// @Failure 400 {object} middleware.Error
+// @Failure 500 {object} middleware.Error
+// @Security BearerAuth
+// @Router /api/v1/chat/{id}/messages [post]
 func (h *Handler) sendMessage(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -201,6 +251,20 @@ func (h *Handler) sendMessage(c *gin.Context) {
 
 // getMessages handles chat message history requests.
 // Messages are ordered by ID; limit and page control pagination.
+//
+// @ID getMessagesV1
+// @Summary Get chat messages
+// @Tags messages
+// @Produce json
+// @Param id path string true "Chat ID"
+// @Param limit query int false "Page size (1..100); omitted returns all messages"
+// @Param page query int false "Page number (1-based)"
+// @Success 200 {object} messagesResp
+// @Failure 400 {object} middleware.Error
+// @Failure 404 {object} middleware.Error
+// @Failure 500 {object} middleware.Error
+// @Security BearerAuth
+// @Router /api/v1/chat/{id}/messages [get]
 func (h *Handler) getMessages(c *gin.Context) {
 	chatID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -251,6 +315,18 @@ func (h *Handler) getMessages(c *gin.Context) {
 
 // getChats handles chat list requests.
 // Chats are ordered from newest to oldest; limit and page control pagination.
+//
+// @ID getChatsV1
+// @Summary List chats
+// @Tags chats
+// @Produce json
+// @Param limit query int false "Page size (1..100); omitted returns all chats"
+// @Param page query int false "Page number (1-based)"
+// @Success 200 {object} chatsResp
+// @Failure 400 {object} middleware.Error
+// @Failure 500 {object} middleware.Error
+// @Security BearerAuth
+// @Router /api/v1/chats [get]
 func (h *Handler) getChats(c *gin.Context) {
 	var req paginationReq
 	if err := c.ShouldBindQuery(&req); err != nil {
