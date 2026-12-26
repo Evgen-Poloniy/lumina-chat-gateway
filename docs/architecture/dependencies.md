@@ -1,10 +1,12 @@
 # Dependencies
 
-- **Language**: Go 1.27.1.
+- **Language**: Go 1.27.5.
 - **HTTP router**: Gin.
 - **Database**: PostgreSQL via sqlx.
 - **Cache**: Redis (official go-redis client).
 - **Message Queue**: Apache Kafka (segmentio/kafka-go, high-level `kafka.Writer`).
+- **LLM backend**: llama.cpp server (`llama-server`); an external worker bridges
+  it with Kafka and Redis.
 - **Configuration**: cleanenv (reading from env vars + YAML).
 - **Migration**: migrate.
 - **Logging**: logrus.

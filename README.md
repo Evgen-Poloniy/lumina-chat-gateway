@@ -1,9 +1,9 @@
 # lumina-chat-gateway
 
 Lumina Gateway is a realtime, event-driven Go service that sits between
-end-users and an LLM backend. It accepts prompts over REST, publishes them to
-Kafka, and relays LLM response events from Redis Pub/Sub back to connected
-clients over WebSocket.
+end-users and an LLM backend — a llama.cpp server (`llama-server`). It accepts
+prompts over REST, publishes them to Kafka, and relays LLM response events from
+Redis Pub/Sub back to connected clients over WebSocket.
 
 Implemented adapters: REST API for chats and messages, WebSocket streaming,
 Kafka producer, Redis Pub/Sub subscriber, and a PostgreSQL repository for chats
@@ -293,8 +293,9 @@ Target request lifecycle:
    message to an existing chat via the `POST` REST endpoint.
 3. Gateway stores the chat and publishes a **request event** to the Kafka topic
    `llm.requests`.
-4. An external LLM worker consumes the event and publishes **response events**
-   to the single Redis Pub/Sub channel `events:llm` (configurable via
+4. An external LLM worker consumes the event, forwards the prompt to the
+   llama.cpp server (`llama-server`), and publishes **response events** to the
+   single Redis Pub/Sub channel `events:llm` (configurable via
    `redis.channel` / `REDIS_EVENT_CHANNEL`).
 5. Every gateway instance subscribes to that shared channel, decodes each flat
    JSON event, routes it by `user_id`, and pushes it to that user's WebSocket
@@ -309,7 +310,7 @@ Target request lifecycle:
 
 ## Tech stack
 
-- Go
+- Go 1.27.5
 - Gin for the HTTP API
 - PostgreSQL via sqlx
 - WebSocket via gorilla/websocket

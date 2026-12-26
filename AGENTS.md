@@ -3,8 +3,8 @@
 ## Description
 
 **Lumina Gateway** is a Go service that sits between end-users and an **LLM
-backend**. It is a realtime, **event-driven** service that runs four adapters
-at once:
+backend** — a llama.cpp server (`llama-server`). It is a realtime,
+**event-driven** service that runs four adapters at once:
 
 - a **REST API** — manages chats and messages;
 - a **WebSocket** server — streams LLM events to connected clients;
