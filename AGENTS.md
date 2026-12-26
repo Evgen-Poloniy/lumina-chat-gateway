@@ -34,15 +34,15 @@ backend** — a llama.cpp server (`llama-server`). It is a realtime,
 - **Mocks** — uber-go/mock (`gomock` + `mockgen`), generated from interfaces via
   `//go:generate` and `make mocks`.
 - **Database repository** — DATA-DOG/go-sqlmock.
-- **Integration tests** — testcontainers-go (planned; no `tests/integration`
-  suite yet).
+- **Integration tests** — testcontainers-go in `tests/integration` under the
+  `integration` build tag (requires Docker).
 
 Commands:
 
 - `make unit-test` — unit tests with coverage and `-race`;
 - `go test -race ./...` — all package tests with the race detector;
-- `make integration-test` — integration tests under the `integration` build tag
-  (requires Docker and the `tests/integration` suite, which is not added yet);
+- `make integration-test` — integration tests in `tests/integration` under the
+  `integration` build tag (testcontainers-go, requires Docker);
 - `make mocks` — regenerate mocks;
 - `make swag-init` — regenerate the OpenAPI docs under `docs/api`.
 
