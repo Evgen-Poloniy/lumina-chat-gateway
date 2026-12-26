@@ -1,0 +1,327 @@
+definitions:
+  middleware.Error:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  v1.chatResp:
+    properties:
+      chat_id:
+        type: string
+      chat_name:
+        type: string
+      effort:
+        type: string
+      model:
+        type: string
+      user_id:
+        type: string
+    type: object
+  v1.chatsResp:
+    properties:
+      chats:
+        items:
+          $ref: '#/definitions/v1.chatResp'
+        type: array
+    type: object
+  v1.createChatReq:
+    properties:
+      effort:
+        enum:
+        - low
+        - medium
+        - high
+        type: string
+      model:
+        type: string
+      prompt:
+        type: string
+    required:
+    - model
+    - prompt
+    type: object
+  v1.messageResp:
+    properties:
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+    type: object
+  v1.messagesResp:
+    properties:
+      chat_id:
+        type: string
+      messages:
+        items:
+          $ref: '#/definitions/v1.messageResp'
+        type: array
+    type: object
+  v1.sendMessageReq:
+    properties:
+      effort:
+        enum:
+        - low
+        - medium
+        - high
+        type: string
+      model:
+        type: string
+      prompt:
+        type: string
+    required:
+    - model
+    - prompt
+    type: object
+  v1.updateChatReq:
+    properties:
+      effort:
+        enum:
+        - low
+        - medium
+        - high
+        type: string
+      model:
+        type: string
+      name:
+        type: string
+    required:
+    - effort
+    - model
+    - name
+    type: object
+info:
+  contact: {}
+  description: |-
+    API for creating and managing chats with an LLM, sending prompts, and reading message history.
+
+    All /api/v1 endpoints require a Bearer JWT in the Authorization header. Users can access only their own chats.
+
+    A chat has a name, a model, and an effort level. Creating a chat or sending a message takes a prompt, a model, and an optional effort. Effort selects the generation budget: low, medium (default), or high. Raw sampling parameters such as temperature or top_p are not accepted.
+
+    List endpoints accept an optional limit (1..100; when omitted, all items are returned) and a 1-based page (default 1).
+
+    Errors are returned as {"code": "...", "message": "..."} with the matching HTTP status.
+
+    Real-time LLM events are delivered over WebSocket at /api/v1/ws: connect, send {"token": "<JWT>"} as the first message, then receive event objects.
+  title: Lumina Chat Gateway API
+  version: "1.0"
+paths:
+  /api/v1/chat:
+    post:
+      consumes:
+      - application/json
+      operationId: createChatV1
+      parameters:
+      - description: Chat creation request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.createChatReq'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/v1.chatResp'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.Error'
+      security:
+      - BearerAuth: []
+      summary: Create a chat and send the first prompt
+      tags:
+      - chats
+  /api/v1/chat/{id}:
+    delete:
+      operationId: deleteChatV1
+      parameters:
+      - description: Chat ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a chat
+      tags:
+      - chats
+    patch:
+      consumes:
+      - application/json
+      operationId: updateChatV1
+      parameters:
+      - description: Chat ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Chat update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.updateChatReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/v1.chatResp'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.Error'
+      security:
+      - BearerAuth: []
+      summary: Update a chat
+      tags:
+      - chats
+  /api/v1/chat/{id}/messages:
+    get:
+      operationId: getMessagesV1
+      parameters:
+      - description: Chat ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Page size (1..100); omitted returns all messages
+        in: query
+        name: limit
+        type: integer
+      - description: Page number (1-based)
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/v1.messagesResp'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.Error'
+      security:
+      - BearerAuth: []
+      summary: Get chat messages
+      tags:
+      - messages
+    post:
+      consumes:
+      - application/json
+      operationId: sendMessageV1
+      parameters:
+      - description: Chat ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.sendMessageReq'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.Error'
+      security:
+      - BearerAuth: []
+      summary: Send a message
+      tags:
+      - messages
+  /api/v1/chats:
+    get:
+      operationId: getChatsV1
+      parameters:
+      - description: Page size (1..100); omitted returns all chats
+        in: query
+        name: limit
+        type: integer
+      - description: Page number (1-based)
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/v1.chatsResp'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/middleware.Error'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/middleware.Error'
+      security:
+      - BearerAuth: []
+      summary: List chats
+      tags:
+      - chats
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer <token>" to authenticate.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

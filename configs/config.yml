@@ -1,0 +1,88 @@
+server:
+  host: "localhost"
+  port: 8080
+  max_header_bytes: 1048576
+  read_timeout: 4s
+  read_header_timeout: 2s
+  write_timeout: 10s
+  idle_timeout: 60s
+  time_for_graceful_shutdown: 10s
+  tls_cert_file: "certs/cert.pem"
+  tls_key_file: "certs/key.pem"
+
+logger:
+  level: "info"
+  format: "json"
+
+ws:
+  auth_timeout: 10s
+  write_timeout: 10s
+  ping_interval: 30s
+  pong_timeout: 60s
+  read_buffer_size: 1024
+  write_buffer_size: 1024
+  max_message_size: 4096
+
+auth:
+  jwks_url: "http://casdoor:8000/.well-known/jwks.json"
+  allowed_signing_algorithms:
+    - "RS256"
+  jwks_refresh_interval: 1h
+  unknown_kid_refresh_interval: 5m
+  unknown_kid_refresh_wait_max: 1m
+
+llm:
+  chat_name_max_length: 30
+
+postgres:
+  max_open_conns: 25
+  max_idle_conns: 25
+  conn_max_lifetime: 5m
+  conn_max_idle_lifetime: 2m
+
+redis:
+  db: 0
+  channel: "events:llm"
+  dial_timeout: 5s
+  read_timeout: 3s
+  write_timeout: 3s
+
+kafka:
+  brokers:
+    - "localhost:9092"
+  topic: "llm.requests"
+  client_id: "lumina-gateway"
+  max_attempts: 3
+  batch_size: 100
+  batch_timeout: 10ms
+  write_timeout: 10s
+
+  # PLAINTEXT, SSL, SASL_PLAINTEXT or SASL_SSL.
+  security_protocol: "PLAINTEXT"
+
+  # PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512. Required for SASL protocols.
+  # Credentials are expected from KAFKA_USER and KAFKA_PASSWORD.
+  sasl_mechanism: ""
+  sasl_username: ""
+  sasl_password: ""
+
+cors:
+  allowed_origins:
+    - http://localhost:8080
+  allow_credentials: true
+  allowed_headers:
+    - Content-Type
+    - Content-Length
+    - Authorization
+    - X-API-Key
+    - Accept
+    - Origin
+    - User-Agent
+  allowed_methods:
+    - GET
+    - POST
+    - PUT
+    - PATCH
+    - DELETE
+    - OPTIONS
+  max_age: 12h
