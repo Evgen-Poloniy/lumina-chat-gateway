@@ -28,7 +28,7 @@ run:
 .PHONY: run
 
 unit-test:
-	go test -cover -race -count=1 -v ./internal/... -coverprofile=coverage.out
+	go test -cover -race -count=1 ./internal/... -coverprofile=coverage.out
 	go tool cover -func=coverage.out
 .PHONY: unit-test
 
