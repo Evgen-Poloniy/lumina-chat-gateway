@@ -40,8 +40,8 @@ func newTestAuth(t *testing.T, cfg *config.AuthConfig) (gin.HandlerFunc, func(cl
 				"kid": testKeyID,
 				"use": "sig",
 				"alg": "RS256",
-				"n":   base64.RawURLEncoding.EncodeToString(privateKey.PublicKey.N.Bytes()),
-				"e":   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(privateKey.PublicKey.E)).Bytes()),
+				"n":   base64.RawURLEncoding.EncodeToString(privateKey.N.Bytes()),
+				"e":   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(privateKey.E)).Bytes()),
 			},
 		},
 	})
@@ -79,6 +79,8 @@ func newTestAuth(t *testing.T, cfg *config.AuthConfig) (gin.HandlerFunc, func(cl
 }
 
 func TestInitKeyfunc(t *testing.T) {
+	t.Parallel()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"keys":[]}`))
@@ -101,6 +103,8 @@ func TestInitKeyfunc(t *testing.T) {
 }
 
 func TestInitKeyfunc_InvalidURL(t *testing.T) {
+	t.Parallel()
+
 	cfg := &config.AuthConfig{
 		JWKSURL:                   "://invalid",
 		JWKSRefreshInterval:       time.Hour,
@@ -114,7 +118,7 @@ func TestInitKeyfunc_InvalidURL(t *testing.T) {
 }
 
 func TestAuth_DefaultSigningAlgorithms(t *testing.T) {
-	gin.SetMode(gin.TestMode)
+	t.Parallel()
 
 	auth, sign := newTestAuth(t, &config.AuthConfig{})
 
@@ -142,7 +146,7 @@ func TestAuth_DefaultSigningAlgorithms(t *testing.T) {
 }
 
 func TestAuth(t *testing.T) {
-	gin.SetMode(gin.TestMode)
+	t.Parallel()
 
 	cfg := &config.AuthConfig{
 		SigningAlgorithms: []string{"RS256"},
@@ -295,6 +299,8 @@ func TestAuth(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			handlerCalled := false
 			var (
 				gotUserID any
@@ -354,6 +360,8 @@ func TestAuth(t *testing.T) {
 }
 
 func TestMustGetUserID(t *testing.T) {
+	t.Parallel()
+
 	userID := uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
 
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())

@@ -13,7 +13,7 @@ import (
 )
 
 func TestErrorHandler(t *testing.T) {
-	gin.SetMode(gin.TestMode)
+	t.Parallel()
 
 	tests := []struct {
 		name        string
@@ -92,6 +92,8 @@ func TestErrorHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			var gotCode string
 
 			router := gin.New()

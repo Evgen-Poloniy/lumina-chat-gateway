@@ -3,6 +3,8 @@ package middleware
 import "testing"
 
 func TestIsAllowedOrigin(t *testing.T) {
+	t.Parallel()
+
 	allowed := []string{"https://example.com", "http://localhost:8080"}
 
 	tests := []struct {
@@ -24,6 +26,8 @@ func TestIsAllowedOrigin(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := IsAllowedOrigin(allowed, tt.origin); got != tt.want {
 				t.Errorf("IsAllowedOrigin(%q) = %t, want %t", tt.origin, got, tt.want)
 			}
@@ -32,6 +36,8 @@ func TestIsAllowedOrigin(t *testing.T) {
 }
 
 func TestIsAllowedOriginEmptyList(t *testing.T) {
+	t.Parallel()
+
 	if IsAllowedOrigin(nil, "https://example.com") {
 		t.Error("got true for non-empty origin with empty allow list, want false")
 	}

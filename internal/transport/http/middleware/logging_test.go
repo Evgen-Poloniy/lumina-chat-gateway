@@ -14,9 +14,8 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
 
+//nolint:paralleltest // mutates the global logrus logger
 func TestLogging(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
 	originalOutput := logrus.StandardLogger().Out
 	originalFormatter := logrus.StandardLogger().Formatter
 	originalLevel := logrus.GetLevel()

@@ -45,11 +45,7 @@ type LLMService struct {
 }
 
 // NewLLMService creates an LLM service.
-func NewLLMService(
-	chatRepository ChatRepository,
-	publisher PromptRepository,
-	cfg *config.LLMConfig,
-) *LLMService {
+func NewLLMService(chatRepository ChatRepository, publisher PromptRepository, cfg *config.LLMConfig) *LLMService {
 	return &LLMService{
 		chatRepository: chatRepository,
 		publisher:      publisher,

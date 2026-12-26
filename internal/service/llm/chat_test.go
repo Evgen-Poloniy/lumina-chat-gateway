@@ -38,6 +38,8 @@ func assertAppError(t *testing.T, err error, wantCode string) {
 }
 
 func TestLLMService_CreateChat(t *testing.T) {
+	t.Parallel()
+
 	userID := uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
 
 	repoErr := errors.New("repository error")
@@ -93,7 +95,7 @@ func TestLLMService_CreateChat(t *testing.T) {
 		},
 		{
 			name: "repository error",
-			setup: func(repo *mocks.MockChatRepository, publisher *mocks.MockPromptRepository) {
+			setup: func(repo *mocks.MockChatRepository, _ *mocks.MockPromptRepository) {
 				repo.EXPECT().
 					CreateChat(gomock.Any(), gomock.Any()).
 					Return(domain.Chat{}, repoErr)
@@ -127,6 +129,8 @@ func TestLLMService_CreateChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			repo := mocks.NewMockChatRepository(ctrl)
 			publisher := mocks.NewMockPromptRepository(ctrl)
@@ -166,6 +170,8 @@ func TestLLMService_CreateChat(t *testing.T) {
 }
 
 func TestLLMService_UpdateChat(t *testing.T) {
+	t.Parallel()
+
 	var (
 		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
@@ -224,6 +230,8 @@ func TestLLMService_UpdateChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			repo := mocks.NewMockChatRepository(ctrl)
 			tt.setup(repo)
@@ -255,6 +263,8 @@ func TestLLMService_UpdateChat(t *testing.T) {
 }
 
 func TestLLMService_DeleteChat(t *testing.T) {
+	t.Parallel()
+
 	var (
 		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
@@ -297,6 +307,8 @@ func TestLLMService_DeleteChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			repo := mocks.NewMockChatRepository(ctrl)
 			tt.setup(repo)
@@ -317,6 +329,8 @@ func TestLLMService_DeleteChat(t *testing.T) {
 }
 
 func TestLLMService_SendMessage(t *testing.T) {
+	t.Parallel()
+
 	message := domain.PromptMessage{
 		UserID: uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b"),
 		ChatID: uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b"),
@@ -342,6 +356,8 @@ func TestLLMService_SendMessage(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			prompt := mocks.NewMockPromptRepository(ctrl)
 			prompt.EXPECT().
@@ -397,6 +413,8 @@ func testMessages(n int) []domain.Message {
 }
 
 func TestLLMService_GetMessages(t *testing.T) {
+	t.Parallel()
+
 	var (
 		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
 		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
@@ -472,6 +490,8 @@ func TestLLMService_GetMessages(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			repo := mocks.NewMockChatRepository(ctrl)
 
@@ -528,6 +548,8 @@ func TestLLMService_GetMessages(t *testing.T) {
 }
 
 func TestLLMService_GetChats(t *testing.T) {
+	t.Parallel()
+
 	userID := uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
 
 	repoErr := errors.New("repository error")
@@ -591,6 +613,8 @@ func TestLLMService_GetChats(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			repo := mocks.NewMockChatRepository(ctrl)
 

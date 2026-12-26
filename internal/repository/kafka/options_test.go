@@ -8,6 +8,8 @@ import (
 )
 
 func TestNewTransport(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name     string
 		cfg      *config.KafkaConfig
@@ -93,6 +95,8 @@ func TestNewTransport(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			transport, err := newTransport(tt.cfg)
 
 			if tt.wantErr {
@@ -119,6 +123,8 @@ func TestNewTransport(t *testing.T) {
 }
 
 func TestNewTransportWithOptions(t *testing.T) {
+	t.Parallel()
+
 	cfg := &config.KafkaConfig{SecurityProtocol: securityProtocolPlaintext}
 
 	transport, err := newTransport(cfg,
@@ -141,6 +147,8 @@ func TestNewTransportWithOptions(t *testing.T) {
 }
 
 func TestWithSecurityProtocolIgnoresPlaintext(t *testing.T) {
+	t.Parallel()
+
 	cfg := &config.KafkaConfig{SecurityProtocol: securityProtocolSSL}
 
 	transport, err := newTransport(cfg, WithSecurityProtocol(securityProtocolPlaintext))
@@ -154,6 +162,8 @@ func TestWithSecurityProtocolIgnoresPlaintext(t *testing.T) {
 }
 
 func TestWithSASLOptionsIgnoreEmpty(t *testing.T) {
+	t.Parallel()
+
 	security := &Config{
 		SecurityProtocol: securityProtocolSASLSSL,
 		SASLMechanism:    saslMechanismPlain,
@@ -187,6 +197,8 @@ func TestWithSASLOptionsIgnoreEmpty(t *testing.T) {
 }
 
 func TestNewTransportOptionError(t *testing.T) {
+	t.Parallel()
+
 	wantErr := errors.New("option failed")
 
 	_, err := newTransport(&config.KafkaConfig{}, func(*Config) error {
@@ -198,6 +210,8 @@ func TestNewTransportOptionError(t *testing.T) {
 }
 
 func TestNewClientInvalidSecurity(t *testing.T) {
+	t.Parallel()
+
 	client, err := NewClient(&config.KafkaConfig{
 		Brokers:          []string{"localhost:9092"},
 		SecurityProtocol: "SSL_INSECURE",

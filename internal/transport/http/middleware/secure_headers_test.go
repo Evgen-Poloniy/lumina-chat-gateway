@@ -9,7 +9,7 @@ import (
 )
 
 func TestSecureHeaders(t *testing.T) {
-	gin.SetMode(gin.TestMode)
+	t.Parallel()
 
 	expectedHeaders := map[string]string{
 		"X-Frame-Options":           "DENY",

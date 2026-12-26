@@ -46,12 +46,7 @@ type Handler struct {
 
 // NewHandler creates a v1 API handler.
 // Authentication is enabled when the JWKS keyfunc is provided.
-func NewHandler(
-	corsConfig *config.CORSConfig,
-	authConfig *config.AuthConfig,
-	keys keyfunc.Keyfunc,
-	llm LLMService,
-) *Handler {
+func NewHandler(corsConfig *config.CORSConfig, authConfig *config.AuthConfig, keys keyfunc.Keyfunc, llm LLMService) *Handler {
 	return &Handler{
 		corsConfig: corsConfig,
 		authConfig: authConfig,

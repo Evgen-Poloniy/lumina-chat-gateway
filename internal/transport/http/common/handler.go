@@ -6,6 +6,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// statusKey and statusOK are used by the health endpoints.
+const (
+	statusKey = "status"
+	statusOK  = "ok"
+)
+
 // Handler serves the non-versioned (common) HTTP endpoints.
 type Handler struct{}
 
@@ -21,9 +27,9 @@ func (h *Handler) RegisterRoutes(router gin.IRouter) {
 }
 
 func (h *Handler) health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	c.JSON(http.StatusOK, gin.H{statusKey: statusOK})
 }
 
 func (h *Handler) ready(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	c.JSON(http.StatusOK, gin.H{statusKey: statusOK})
 }

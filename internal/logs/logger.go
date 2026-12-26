@@ -4,6 +4,9 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+// timestampFormat is the timestamp layout used by logrus formatters.
+const timestampFormat = "2006-01-02 15:04:05"
+
 // SetupLogger configures the global logrus logger.
 func SetupLogger(opts ...Option) {
 	options := &Options{
@@ -39,11 +42,11 @@ func SetupLogger(opts ...Option) {
 	switch options.format {
 	case textFormat:
 		logrus.SetFormatter(&logrus.TextFormatter{
-			TimestampFormat: "2006-01-02 15:04:05",
+			TimestampFormat: timestampFormat,
 		})
 	default:
 		logrus.SetFormatter(&logrus.JSONFormatter{
-			TimestampFormat: "2006-01-02 15:04:05",
+			TimestampFormat: timestampFormat,
 		})
 	}
 }

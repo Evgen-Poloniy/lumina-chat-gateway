@@ -91,10 +91,7 @@ func (s *LLMService) DeleteChat(ctx context.Context, id, userID uuid.UUID) error
 // GetMessages returns messages of a chat.
 // Messages are ordered by ID, so the client can pass the last received ID as the next cursor.
 // Message IDs are expected to be UUIDv7: their order matches the creation order.
-func (s *LLMService) GetMessages(
-	ctx context.Context,
-	params *domain.GetMessages,
-) ([]domain.Message, error) {
+func (s *LLMService) GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error) {
 	query := *params
 	if query.Limit > domain.MaxPageLimit {
 		query.Limit = domain.MaxPageLimit

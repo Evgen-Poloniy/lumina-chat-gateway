@@ -48,13 +48,7 @@ type Handler struct {
 
 // NewHandler creates a v1 WebSocket handler.
 // Authentication is performed with the access token sent in the first WebSocket message.
-func NewHandler(
-	hub *Hub,
-	wsConfig *config.WSConfig,
-	corsConfig *config.CORSConfig,
-	authConfig *config.AuthConfig,
-	keys keyfunc.Keyfunc,
-) *Handler {
+func NewHandler(hub *Hub, wsConfig *config.WSConfig, corsConfig *config.CORSConfig, authConfig *config.AuthConfig, keys keyfunc.Keyfunc) *Handler {
 	return &Handler{
 		hub:            hub,
 		wsConfig:       wsConfig,

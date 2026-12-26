@@ -12,7 +12,7 @@ import (
 )
 
 func TestCORS(t *testing.T) {
-	gin.SetMode(gin.TestMode)
+	t.Parallel()
 
 	corsConfig := &config.CORSConfig{
 		AllowedOrigins:   []string{"https://example.com"},
@@ -73,6 +73,8 @@ func TestCORS(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			handlerCalled := false
 
 			router := gin.New()

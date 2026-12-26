@@ -106,10 +106,7 @@ func (r *PostgresRepository) UpdateChat(ctx context.Context, chat *domain.Update
 }
 
 // GetMessages returns messages of a chat owned by the user, ordered by ID.
-func (r *PostgresRepository) GetMessages(
-	ctx context.Context,
-	params *domain.GetMessages,
-) ([]domain.Message, error) {
+func (r *PostgresRepository) GetMessages(ctx context.Context, params *domain.GetMessages) ([]domain.Message, error) {
 	const ownedQuery = `SELECT EXISTS (SELECT 1 FROM chats WHERE id = $1 AND user_id = $2)`
 
 	var owned bool

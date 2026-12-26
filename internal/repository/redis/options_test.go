@@ -6,6 +6,8 @@ import (
 )
 
 func TestOptions(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		opt  Option
@@ -45,6 +47,8 @@ func TestOptions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			var options Options
 
 			tt.opt(&options)

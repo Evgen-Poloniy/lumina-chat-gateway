@@ -54,9 +54,9 @@ swag-init:
 .PHONY: swag-init
 
 
-linter:
-	golangci-lint run
-.PHONY: linter
+lint:
+	golangci-lint run ./...
+.PHONY: lint
 
 certs:
 	openssl req -x509 -newkey rsa:2048 \

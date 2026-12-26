@@ -76,8 +76,6 @@ func newTestWSServer(t *testing.T, cfg *config.WSConfig) (*Hub, string, *rsa.Pri
 		staticKeyfunc{publicKey: &key.PublicKey},
 	)
 
-	gin.SetMode(gin.TestMode)
-
 	router := gin.New()
 	handler.RegisterRoutes(router)
 
@@ -131,6 +129,8 @@ func waitConnected(t *testing.T, hub *Hub, userID uuid.UUID) {
 }
 
 func TestHandlerKeepsAliveWithPingPong(t *testing.T) {
+	t.Parallel()
+
 	cfg := &config.WSConfig{
 		AuthTimeout:     time.Second,
 		WriteTimeout:    time.Second,
@@ -184,6 +184,8 @@ func TestHandlerKeepsAliveWithPingPong(t *testing.T) {
 }
 
 func TestHandlerDisconnectsClientWithoutPong(t *testing.T) {
+	t.Parallel()
+
 	cfg := &config.WSConfig{
 		AuthTimeout:     time.Second,
 		WriteTimeout:    time.Second,
@@ -210,6 +212,8 @@ func TestHandlerDisconnectsClientWithoutPong(t *testing.T) {
 }
 
 func TestHandlerClosesConnectionWhenTokenExpires(t *testing.T) {
+	t.Parallel()
+
 	cfg := &config.WSConfig{
 		AuthTimeout:     time.Second,
 		WriteTimeout:    time.Second,

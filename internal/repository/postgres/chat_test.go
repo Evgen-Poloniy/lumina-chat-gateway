@@ -33,6 +33,8 @@ func newTestRepository(t *testing.T) (*PostgresRepository, sqlmock.Sqlmock) {
 }
 
 func TestPostgresRepository_CreateChat(t *testing.T) {
+	t.Parallel()
+
 	const createChatQuery = `
 		INSERT INTO chats (id, user_id, name, model, effort)
 		VALUES ($1, $2, $3, $4, $5)
@@ -102,6 +104,8 @@ func TestPostgresRepository_CreateChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			repo, mock := newTestRepository(t)
 			tt.setup(mock)
 
@@ -128,6 +132,8 @@ func TestPostgresRepository_CreateChat(t *testing.T) {
 }
 
 func TestPostgresRepository_UpdateChat(t *testing.T) {
+	t.Parallel()
+
 	const updateChatQuery = `
 		UPDATE chats
 		SET name = $1, model = $2, effort = $3
@@ -209,6 +215,8 @@ func TestPostgresRepository_UpdateChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			repo, mock := newTestRepository(t)
 			tt.setup(mock)
 
@@ -239,6 +247,8 @@ func TestPostgresRepository_UpdateChat(t *testing.T) {
 }
 
 func TestPostgresRepository_DeleteChat(t *testing.T) {
+	t.Parallel()
+
 	const deleteChatQuery = `DELETE FROM chats WHERE id = $1 AND user_id = $2`
 
 	var (
@@ -292,6 +302,8 @@ func TestPostgresRepository_DeleteChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			repo, mock := newTestRepository(t)
 			tt.setup(mock)
 
@@ -316,6 +328,8 @@ func TestPostgresRepository_DeleteChat(t *testing.T) {
 }
 
 func TestPostgresRepository_GetMessages(t *testing.T) {
+	t.Parallel()
+
 	const (
 		ownedQuery = `SELECT EXISTS (SELECT 1 FROM chats WHERE id = $1 AND user_id = $2)`
 		query      = `
@@ -487,6 +501,8 @@ func TestPostgresRepository_GetMessages(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			repo, mock := newTestRepository(t)
 			tt.setup(mock)
 
@@ -517,6 +533,8 @@ func TestPostgresRepository_GetMessages(t *testing.T) {
 }
 
 func TestPostgresRepository_GetChats(t *testing.T) {
+	t.Parallel()
+
 	const query = `
 		SELECT id, user_id, name, model, effort, created_at
 		FROM chats
@@ -648,6 +666,8 @@ func TestPostgresRepository_GetChats(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			repo, mock := newTestRepository(t)
 			tt.setup(mock)
 

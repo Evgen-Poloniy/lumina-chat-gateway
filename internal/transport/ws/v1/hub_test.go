@@ -86,6 +86,8 @@ func receiveEvent(t *testing.T, c *client) eventMessage {
 }
 
 func TestHubSendToAllUserConnections(t *testing.T) {
+	t.Parallel()
+
 	hub := NewHub()
 
 	defer hub.Close()
@@ -112,6 +114,8 @@ func TestHubSendToAllUserConnections(t *testing.T) {
 }
 
 func TestHubRemoveKeepsOtherConnections(t *testing.T) {
+	t.Parallel()
+
 	hub := NewHub()
 
 	defer hub.Close()
@@ -137,6 +141,8 @@ func TestHubRemoveKeepsOtherConnections(t *testing.T) {
 }
 
 func TestHubSendNotConnected(t *testing.T) {
+	t.Parallel()
+
 	hub := NewHub()
 
 	defer hub.Close()
@@ -147,6 +153,8 @@ func TestHubSendNotConnected(t *testing.T) {
 }
 
 func TestHubSendDisconnectsSlowClient(t *testing.T) {
+	t.Parallel()
+
 	hub := NewHub()
 
 	defer hub.Close()
@@ -174,6 +182,8 @@ func TestHubSendDisconnectsSlowClient(t *testing.T) {
 // TestHubSendRemovesStoppedClient verifies that a client with a cancelled context
 // is dropped from the hub, while active connections still receive the event.
 func TestHubSendRemovesStoppedClient(t *testing.T) {
+	t.Parallel()
+
 	hub := NewHub()
 
 	defer hub.Close()
@@ -208,6 +218,8 @@ func TestHubSendRemovesStoppedClient(t *testing.T) {
 }
 
 func TestHubClose(t *testing.T) {
+	t.Parallel()
+
 	hub := NewHub()
 
 	userID := uuid.New()

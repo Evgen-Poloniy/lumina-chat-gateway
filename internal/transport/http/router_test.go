@@ -8,6 +8,8 @@ import (
 )
 
 func TestNewRouterServesSwaggerJSON(t *testing.T) {
+	t.Parallel()
+
 	router := NewRouter()
 
 	rec := httptest.NewRecorder()
@@ -31,6 +33,8 @@ func TestNewRouterServesSwaggerJSON(t *testing.T) {
 }
 
 func TestNewRouterRedirectsDocsToSwaggerUI(t *testing.T) {
+	t.Parallel()
+
 	router := NewRouter()
 
 	rec := httptest.NewRecorder()

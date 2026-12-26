@@ -33,8 +33,6 @@ type errorResp struct {
 // newTestRouter creates a router with the real handler and error middleware.
 // The user middleware simulates an authenticated request.
 func newTestRouter(service LLMService) *gin.Engine {
-	gin.SetMode(gin.TestMode)
-
 	router := gin.New()
 	router.Use(middleware.ErrorHandler())
 	router.Use(func(c *gin.Context) {
@@ -61,6 +59,8 @@ func assertErrorCode(t *testing.T, body []byte, wantCode string) {
 }
 
 func TestHandler_createChat(t *testing.T) {
+	t.Parallel()
+
 	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 
 	validBody := `{"prompt":"hello","model":"gpt-4o"}`
@@ -178,6 +178,8 @@ func TestHandler_createChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			service := mocks.NewMockLLMService(ctrl)
 			if tt.setup != nil {
@@ -219,6 +221,8 @@ func TestHandler_createChat(t *testing.T) {
 }
 
 func TestHandler_updateChat(t *testing.T) {
+	t.Parallel()
+
 	var (
 		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 		userID = uuid.MustParse("019a1b2c-3d4e-7f61-9a0b-1c2d3e4f5a6b")
@@ -313,6 +317,8 @@ func TestHandler_updateChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			service := mocks.NewMockLLMService(ctrl)
 			if tt.setup != nil {
@@ -350,6 +356,8 @@ func TestHandler_updateChat(t *testing.T) {
 }
 
 func TestHandler_deleteChat(t *testing.T) {
+	t.Parallel()
+
 	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 
 	tests := []struct {
@@ -409,6 +417,8 @@ func TestHandler_deleteChat(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			service := mocks.NewMockLLMService(ctrl)
 			if tt.setup != nil {
@@ -438,6 +448,8 @@ func TestHandler_deleteChat(t *testing.T) {
 }
 
 func TestHandler_sendMessage(t *testing.T) {
+	t.Parallel()
+
 	chatID := uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 
 	const validBody = `{"prompt":"hello","model":"gpt-4o"}`
@@ -525,6 +537,8 @@ func TestHandler_sendMessage(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			service := mocks.NewMockLLMService(ctrl)
 			if tt.setup != nil {
@@ -551,6 +565,8 @@ func TestHandler_sendMessage(t *testing.T) {
 }
 
 func TestHandler_getMessages(t *testing.T) {
+	t.Parallel()
+
 	var (
 		chatID    = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 		createdAt = time.Date(2026, time.November, 21, 12, 0, 0, 0, time.UTC)
@@ -662,6 +678,8 @@ func TestHandler_getMessages(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			service := mocks.NewMockLLMService(ctrl)
 
@@ -721,6 +739,8 @@ func TestHandler_getMessages(t *testing.T) {
 }
 
 func TestHandler_getChats(t *testing.T) {
+	t.Parallel()
+
 	var (
 		chatID = uuid.MustParse("019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5b")
 	)
@@ -797,6 +817,8 @@ func TestHandler_getChats(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctrl := gomock.NewController(t)
 			service := mocks.NewMockLLMService(ctrl)
 
