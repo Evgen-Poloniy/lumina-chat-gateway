@@ -16,6 +16,8 @@ type Routes interface {
 // NewRouter creates the root router with the given handlers registered.
 // Handlers may own both versioned and non-versioned routes.
 func NewRouter(handlers ...Routes) *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+
 	router := gin.New()
 	router.Use(
 		middleware.Logging(),
@@ -23,8 +25,6 @@ func NewRouter(handlers ...Routes) *gin.Engine {
 		middleware.ErrorHandler(),
 		middleware.SecureHeaders(),
 	)
-	gin.SetMode(gin.ReleaseMode)
-
 	for _, handler := range handlers {
 		handler.RegisterRoutes(router)
 	}

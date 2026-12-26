@@ -64,6 +64,9 @@ func main() {
 		postgres.WithConnMaxLifetime(cfg.Postgres.ConnMaxLifetime),
 		postgres.WithConnMaxIdleLifetime(cfg.Postgres.ConnMaxIdleLifetime),
 	)
+	if err != nil {
+		logrus.Fatalf("error when connecting to postgres: %v", err)
+	}
 	defer func() {
 		if err := db.Close(); err != nil {
 			logrus.Fatalf("error when closing connecting to postgres: %v", err)
