@@ -302,6 +302,30 @@ Target request lifecycle:
    connection. Events for users without an active connection are silently
    dropped.
 
+## Docker
+
+Build the image:
+
+```bash
+docker build -t lumina-chat-gateway .
+```
+
+Run it (with the local `.env` and TLS certificates):
+
+```bash
+docker run --rm -p 8080:8080 \
+  --env-file .env \
+  -v "$PWD/configs/config.yml:/app/configs/config.yml:ro" \
+  -v "$PWD/certs:/app/certs:ro" \
+  lumina-chat-gateway
+```
+
+`configs/config.yml` is baked into the image as a default; mount your own file to
+override it per environment. TLS certificates are not included in the image
+(`certs/` is git-ignored) — mount them or disable TLS in the mounted config when
+TLS is terminated by an external balancer. Run `make certs` to generate local
+self-signed certificates.
+
 ## Architecture
 
 - [Project structure](docs/architecture/structure.md)
