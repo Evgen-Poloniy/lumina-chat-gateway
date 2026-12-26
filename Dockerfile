@@ -1,0 +1,25 @@
+FROM golang:1.27.5-alpine AS builder
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+COPY configs/ ./configs/
+COPY docs/api/ ./docs/api/
+
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOGC=100 \
+        go build -ldflags="-s -w" -o ./bin/app ./cmd/gateway/main.go
+
+FROM alpine:3.20
+
+WORKDIR /app
+
+RUN apk add --no-cache curl ca-certificates
+
+COPY --from=builder /app/bin/app ./
+COPY --from=builder /app/configs ./configs
+
+CMD ["./app"]

@@ -1,0 +1,16 @@
+.git
+.gitignore
+.claude
+.idea
+.vscode
+
+.env
+.env.*
+
+bin
+coverage.out
+*.test
+
+certs
+tests
+docs/architecture
