@@ -37,7 +37,6 @@ jobs:
           path: bin/gateway
 
   lint:
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -51,7 +50,6 @@ jobs:
           version: v2.16.0
 
   unit-test:
-    needs: lint
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -74,7 +72,6 @@ jobs:
           path: coverage.out
 
   integration-test:
-    needs: unit-test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
