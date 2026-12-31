@@ -48,23 +48,12 @@ redis:
   write_timeout: 3s
 
 kafka:
-  brokers:
-    - "localhost:9092"
   topic: "llm.requests"
   client_id: "lumina-gateway"
   max_attempts: 3
   batch_size: 100
   batch_timeout: 10ms
   write_timeout: 10s
-
-  # PLAINTEXT, SSL, SASL_PLAINTEXT or SASL_SSL.
-  security_protocol: "PLAINTEXT"
-
-  # PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512. Required for SASL protocols.
-  # Credentials are expected from KAFKA_USER and KAFKA_PASSWORD.
-  sasl_mechanism: ""
-  sasl_username: ""
-  sasl_password: ""
 
 cors:
   allowed_origins:
