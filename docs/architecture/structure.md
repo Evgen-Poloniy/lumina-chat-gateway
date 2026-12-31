@@ -14,9 +14,11 @@ lumina-chat-gateway/
 │   │   ├── event.go                # LLMEvent
 │   │   ├── error.go                # domain errors
 │   │   └── error_code.go           # application error codes
+│   ├── logs/                       # structured logging setup
 │   ├── server/
 │   │   └── http/
-│   │       └── server.go           # HTTP server and graceful shutdown
+│   │       ├── server.go           # HTTP server and graceful shutdown
+│   │       └── options.go          # server defaults and functional options
 │   ├── service/                    # orchestration business logic
 │   │   ├── event/                  # LLM event forwarding
 │   │   └── llm/                    # chat and message operations
@@ -24,6 +26,7 @@ lumina-chat-gateway/
 │   │   ├── http/
 │   │   │   ├── common/             # health endpoints
 │   │   │   ├── middleware/         # auth, CORS, logging, error handling
+│   │   │   ├── swagger/            # OpenAPI spec and Swagger UI routes
 │   │   │   ├── v1/                 # versioned REST API
 │   │   │   └── router.go           # router assembly
 │   │   └── ws/
@@ -33,8 +36,10 @@ lumina-chat-gateway/
 │       ├── postgres/               # PostgreSQL chat and message repository
 │       └── redis/                  # Redis Pub/Sub event subscriber
 ├── docs/                           # documentation
+│   ├── api/                        # generated OpenAPI docs (swag)
 │   └── architecture/
 ├── migrations/                     # database migrations
+├── tests/                          # integration tests (integration build tag)
 ├── go.mod
 └── go.sum
 ```

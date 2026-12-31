@@ -20,40 +20,53 @@ make certs
 2. Create a `.env` file in the repository root (it is ignored by git):
 
 ```dotenv
-API_HOST=localhost
+API_HOST=0.0.0.0
 API_PORT=8080
-IDP_API_KEY=dev-api-key
 
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=postgres
-DB_NAME=lumina
-SSL_MODE=disable
+IDP_API_KEY=dev-api-key
 
 REDIS_HOST=localhost
 REDIS_PORT=6379
-KAFKA_BOOTSTRAP_SERVERS=localhost:9092
+
+DB_HOST=postgres
+DB_PORT=5432
+DB_USER=
+DB_PASSWORD=
+DB_NAME=lumina-db
+SSL_MODE=disable
+
+KAFKA_BOOTSTRAP_SERVERS=localhost:9090
+KAFKA_SECURITY_PROTOCOL=PLAINTEXT
+KAFKA_SASL_MECHANISM=PLAIN
+KAFKA_USER=
+KAFKA_PASSWORD=
 ```
 
 3. Apply the database migrations:
 
 ```bash
 for file in migrations/*.up.sql; do
-  PGPASSWORD=postgres psql -h localhost -U postgres -d lumina -f "$file"
+  PGPASSWORD=postgres psql -h localhost -U postgres -d lumina-db -f "$file"
 done
 ```
 
-4. Run the service:
+4. Export the environment variables and run the service:
 
 ```bash
+set -a
+. ./.env
+set +a
 make run
 ```
 
-Configuration is read from `configs/config.yml` and can be overridden with
-environment variables. The server serves HTTPS when `server.tls_cert_file` and
-`server.tls_key_file` are set; use `curl -k` for the local self-signed
-certificate.
+`make run` does not read `.env` by itself, so the variables are exported first.
+`DB_HOST` must be resolvable from where the service runs: use `localhost` for a
+Postgres on the same host, `postgres` when running inside the Docker network.
+
+Configuration is read from `configs/config.yml`; some settings can also be
+overridden with environment variables (see below). The server serves HTTPS when
+`server.tls_cert_file` and `server.tls_key_file` are set; use `curl -k` for the
+local self-signed certificate.
 
 ## Configuration
 
@@ -66,29 +79,35 @@ certificate.
 | `auth`     | JWKS URL, allowed signing algorithms, and JWKS refresh intervals |
 | `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |
 | `postgres` | Connection pool settings (max open/idle connections, lifetimes) |
-| `redis`    | Redis Pub/Sub connection and event channel                      |
-| `kafka`    | Brokers, topic, client ID, producer timeouts, and TLS/SASL security |
+| `redis`    | DB, event channel and timeouts (host, port, password via env)   |
+| `kafka`    | Topic, client ID and producer timeouts (brokers and security via env) |
 
-Required environment variables: `API_HOST`, `API_PORT`, `IDP_API_KEY`,
-`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SSL_MODE`,
-`REDIS_HOST`, `REDIS_PORT`, `KAFKA_BOOTSTRAP_SERVERS`. `CHAT_NAME_MAX_LENGTH`
-can override the chat name limit.
+Environment variables:
 
-Redis settings can be overridden with `REDIS_HOST`, `REDIS_PORT`,
-`REDIS_PASSWORD`, `REDIS_DB`, `REDIS_EVENT_CHANNEL`, `REDIS_DIAL_TIMEOUT`,
-`REDIS_READ_TIMEOUT` and `REDIS_WRITE_TIMEOUT`.
+```dotenv
+API_HOST=0.0.0.0
+API_PORT=8080
 
-PostgreSQL pool settings can be overridden with `DB_MAX_OPEN_CONNS`,
-`DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME` and `DB_CONN_MAX_IDLE_LIFETIME`.
+IDP_API_KEY=dev-api-key
 
-Kafka producer settings can be overridden with `KAFKA_BOOTSTRAP_SERVERS`,
-`KAFKA_REQUEST_TOPIC`, `KAFKA_CLIENT_ID`, `KAFKA_MAX_ATTEMPTS`,
-`KAFKA_BATCH_SIZE`, `KAFKA_BATCH_TIMEOUT` and `KAFKA_WRITE_TIMEOUT`.
+REDIS_HOST=localhost
+REDIS_PORT=6379
 
-Kafka security is configured with `KAFKA_SECURITY_PROTOCOL` (`PLAINTEXT`, `SSL`,
-`SASL_PLAINTEXT` or `SASL_SSL`) and, for SASL protocols, `KAFKA_SASL_MECHANISM`
-(`PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512`) plus `KAFKA_USER` and
-`KAFKA_PASSWORD`.
+DB_HOST=postgres
+DB_PORT=5432
+DB_USER=
+DB_PASSWORD=
+DB_NAME=lumina-db
+SSL_MODE=disable
+
+KAFKA_BOOTSTRAP_SERVERS=localhost:9090
+KAFKA_SECURITY_PROTOCOL=PLAINTEXT
+KAFKA_SASL_MECHANISM=PLAIN
+KAFKA_USER=
+KAFKA_PASSWORD=
+```
+
+All other settings are read from `configs/config.yml`.
 
 ## Endpoints
 
@@ -296,7 +315,7 @@ Target request lifecycle:
 4. An external LLM worker consumes the event, forwards the prompt to the
    llama.cpp server (`llama-server`), and publishes **response events** to the
    single Redis Pub/Sub channel `events:llm` (configurable via
-   `redis.channel` / `REDIS_EVENT_CHANNEL`).
+   `redis.channel` in `configs/config.yml`).
 5. Every gateway instance subscribes to that shared channel, decodes each flat
    JSON event, routes it by `user_id`, and pushes it to that user's WebSocket
    connection. Events for users without an active connection are silently
@@ -320,8 +339,8 @@ docker run --rm -p 8080:8080 \
   lumina-chat-gateway
 ```
 
-`configs/config.yml` is baked into the image as a default; mount your own file to
-override it per environment. TLS certificates are not included in the image
+`configs/config.yml` is not included in the image: mount it into
+`/app/configs/config.yml` as shown above. TLS certificates are not included in the image
 (`certs/` is git-ignored) — mount them or disable TLS in the mounted config when
 TLS is terminated by an external balancer. Run `make certs` to generate local
 self-signed certificates.
