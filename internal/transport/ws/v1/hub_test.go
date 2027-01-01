@@ -2,7 +2,6 @@ package v1
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,20 +10,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/sirupsen/logrus"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
-
-// testEntry returns a logger entry that discards its output.
-func testEntry(t *testing.T) *logrus.Entry {
-	t.Helper()
-
-	logger := logrus.New()
-	logger.SetOutput(io.Discard)
-
-	return logger.WithField("test", t.Name())
-}
 
 // newTestConn opens a real WebSocket connection and returns the server side.
 func newTestConn(t *testing.T) *websocket.Conn {
@@ -88,7 +76,7 @@ func receiveEvent(t *testing.T, c *client) eventMessage {
 func TestHubSendToAllUserConnections(t *testing.T) {
 	t.Parallel()
 
-	hub := NewHub()
+	hub := NewHub(64)
 
 	defer hub.Close()
 
@@ -100,7 +88,7 @@ func TestHubSendToAllUserConnections(t *testing.T) {
 
 	event := domain.LLMEvent{UserID: userID, ChatID: chatID, Token: "token"}
 
-	if err := hub.Send(testEntry(t), event); err != nil {
+	if err := hub.Send(event); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -116,7 +104,7 @@ func TestHubSendToAllUserConnections(t *testing.T) {
 func TestHubRemoveKeepsOtherConnections(t *testing.T) {
 	t.Parallel()
 
-	hub := NewHub()
+	hub := NewHub(64)
 
 	defer hub.Close()
 
@@ -131,7 +119,7 @@ func TestHubRemoveKeepsOtherConnections(t *testing.T) {
 		t.Error("removed client is not stopped")
 	}
 
-	if err := hub.Send(testEntry(t), domain.LLMEvent{UserID: userID, Token: "token"}); err != nil {
+	if err := hub.Send(domain.LLMEvent{UserID: userID, Token: "token"}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -143,11 +131,11 @@ func TestHubRemoveKeepsOtherConnections(t *testing.T) {
 func TestHubSendNotConnected(t *testing.T) {
 	t.Parallel()
 
-	hub := NewHub()
+	hub := NewHub(64)
 
 	defer hub.Close()
 
-	if err := hub.Send(testEntry(t), domain.LLMEvent{UserID: uuid.New()}); err != domain.ErrClientNotConnected {
+	if err := hub.Send(domain.LLMEvent{UserID: uuid.New()}); err != domain.ErrClientNotConnected {
 		t.Errorf("error = %v, want %v", err, domain.ErrClientNotConnected)
 	}
 }
@@ -155,18 +143,18 @@ func TestHubSendNotConnected(t *testing.T) {
 func TestHubSendDisconnectsSlowClient(t *testing.T) {
 	t.Parallel()
 
-	hub := NewHub()
+	hub := NewHub(64)
 
 	defer hub.Close()
 
 	userID := uuid.New()
 	c := hub.Add(userID, newTestConn(t))
 
-	for range sendQueueSize {
+	for range hub.sendQueueSize {
 		c.send <- []byte{}
 	}
 
-	if err := hub.Send(testEntry(t), domain.LLMEvent{UserID: userID}); err != nil {
+	if err := hub.Send(domain.LLMEvent{UserID: userID}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -174,7 +162,7 @@ func TestHubSendDisconnectsSlowClient(t *testing.T) {
 		t.Error("slow client is not stopped")
 	}
 
-	if err := hub.Send(testEntry(t), domain.LLMEvent{UserID: userID}); err != domain.ErrClientNotConnected {
+	if err := hub.Send(domain.LLMEvent{UserID: userID}); err != domain.ErrClientNotConnected {
 		t.Errorf("error = %v, want %v", err, domain.ErrClientNotConnected)
 	}
 }
@@ -184,7 +172,7 @@ func TestHubSendDisconnectsSlowClient(t *testing.T) {
 func TestHubSendRemovesStoppedClient(t *testing.T) {
 	t.Parallel()
 
-	hub := NewHub()
+	hub := NewHub(64)
 
 	defer hub.Close()
 
@@ -194,13 +182,13 @@ func TestHubSendRemovesStoppedClient(t *testing.T) {
 	active := hub.Add(userID, newTestConn(t))
 
 	// A full queue makes the cancelled context the only ready send branch.
-	for range sendQueueSize {
+	for range hub.sendQueueSize {
 		stopped.send <- []byte{}
 	}
 
 	stopped.stop()
 
-	if err := hub.Send(testEntry(t), domain.LLMEvent{UserID: userID, Token: "token"}); err != nil {
+	if err := hub.Send(domain.LLMEvent{UserID: userID, Token: "token"}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -220,7 +208,7 @@ func TestHubSendRemovesStoppedClient(t *testing.T) {
 func TestHubClose(t *testing.T) {
 	t.Parallel()
 
-	hub := NewHub()
+	hub := NewHub(64)
 
 	userID := uuid.New()
 
@@ -241,5 +229,17 @@ func TestHubClose(t *testing.T) {
 
 	if count != 0 {
 		t.Errorf("hub keeps %d users after close, want 0", count)
+	}
+}
+
+// TestHubAddAfterClose verifies that a closed hub rejects new connections.
+func TestHubAddAfterClose(t *testing.T) {
+	t.Parallel()
+
+	hub := NewHub(64)
+	hub.Close()
+
+	if client := hub.Add(uuid.New(), newTestConn(t)); client != nil {
+		t.Error("Add returned a client for a closed hub")
 	}
 }

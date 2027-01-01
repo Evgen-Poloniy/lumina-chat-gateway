@@ -1,4 +1,4 @@
-// Package redis provides Redis-backed repositories.
+// Package redis provides the Redis Pub/Sub transport adapter.
 package redis
 
 import (
@@ -10,9 +10,9 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
 )
 
-// NewClient creates a Redis client and verifies connectivity.
+// newClient creates a Redis client and verifies connectivity.
 // The options override the settings taken from the application configuration.
-func NewClient(ctx context.Context, cfg *config.RedisConfig, opts ...Option) (*redis.Client, error) {
+func newClient(ctx context.Context, cfg *config.RedisConfig, opts ...Option) (*redis.Client, error) {
 	options := &Options{
 		addr:         cfg.Addr(),
 		password:     cfg.Password,

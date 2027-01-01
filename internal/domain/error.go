@@ -7,12 +7,6 @@ var ErrChatNotFound = errors.New("chat not found")
 
 // LLM event errors.
 var (
-	// ErrMissingEventUserID indicates that the event has no user_id.
-	ErrMissingEventUserID = errors.New("user_id is missing")
-	// ErrMissingEventChatID indicates that the event has no chat_id.
-	ErrMissingEventChatID = errors.New("chat_id is missing")
-	// ErrRedisSubscriptionClosed indicates that the Redis subscription channel is closed.
-	ErrRedisSubscriptionClosed = errors.New("redis subscription channel closed")
 	// ErrClientNotConnected indicates that the user has no active WebSocket connection.
 	ErrClientNotConnected = errors.New("client is not connected")
 	// ErrClientDisconnected indicates that the client did not keep up with

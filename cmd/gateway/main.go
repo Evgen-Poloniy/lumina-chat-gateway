@@ -14,7 +14,6 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/logs"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/kafka"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/postgres"
-	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/redis"
 	http_server "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/server/http"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/event"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/service/llm"
@@ -22,6 +21,7 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/common"
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/middleware"
 	v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/http/v1"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/redis"
 	ws_v1 "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/ws/v1"
 )
 
@@ -89,9 +89,18 @@ func main() {
 		}
 	}()
 
-	redisClient, err := redis.NewClient(
+	chatRepository := postgres.NewPostgresRepository(db)
+	kafkaRepository := kafka.NewKafkaRepository(kafkaClient)
+
+	llmService := llm.NewLLMService(chatRepository, kafkaRepository, &cfg.LLM)
+
+	wsHub := ws_v1.NewHub(cfg.WS.SendQueueSize)
+	eventService := event.NewEventService(wsHub)
+
+	redisConsumer, err := redis.NewConsumer(
 		ctx,
 		&cfg.Redis,
+		eventService,
 		redis.WithAddr(cfg.Redis.Host, cfg.Redis.Port),
 		redis.WithPassword(cfg.Redis.Password),
 		redis.WithDB(cfg.Redis.DB),
@@ -100,25 +109,17 @@ func main() {
 		redis.WithWriteTimeout(cfg.Redis.WriteTimeout),
 	)
 	if err != nil {
-		logrus.Fatalf("error when creating redis client: %v", err)
+		logrus.Fatalf("error when creating redis transport: %v", err)
 	}
 	defer func() {
-		if err := redisClient.Close(); err != nil {
-			logrus.Errorf("error when closing redis client: %v", err)
+		if err := redisConsumer.Close(); err != nil {
+			logrus.Errorf("error when closing redis transport: %v", err)
 		}
 	}()
 
-	chatRepository := postgres.NewPostgresRepository(db)
-	kafkaRepository := kafka.NewKafkaRepository(kafkaClient)
-	subscriber := redis.NewSubscriber(redisClient, cfg.Redis.Channel)
-
-	llmService := llm.NewLLMService(chatRepository, kafkaRepository, &cfg.LLM)
-	eventService := event.NewEventService(ctx, subscriber)
-	wsHub := ws_v1.NewHub()
-
 	go func() {
-		if err := eventService.Run(ctx, wsHub); err != nil {
-			logrus.Errorf("event service stopped: %v", err)
+		if err := redisConsumer.Run(ctx); err != nil {
+			logrus.Errorf("redis event transport stopped: %v", err)
 
 			stop()
 		}

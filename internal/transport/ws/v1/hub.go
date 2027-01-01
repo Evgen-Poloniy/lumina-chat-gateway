@@ -13,9 +13,6 @@ import (
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
 )
 
-// sendQueueSize is the buffer size of the per-client send queue.
-const sendQueueSize = 64
-
 // eventMessage is an LLM event sent to a WebSocket client.
 type eventMessage struct {
 	UserID uuid.UUID `json:"user_id"`
@@ -43,32 +40,44 @@ func (c *client) stop() {
 // Hub keeps every active WebSocket client per user ID.
 // It is safe for concurrent use.
 type Hub struct {
-	mu      sync.RWMutex
-	clients map[uuid.UUID][]*client
+	mu            sync.RWMutex
+	closed        bool
+	sendQueueSize int
+	clients       map[uuid.UUID][]*client
 }
 
-// NewHub creates an empty client hub.
-func NewHub() *Hub {
+// NewHub creates an empty client hub with the given per-client send queue size.
+func NewHub(sendQueueSize int) *Hub {
 	return &Hub{
-		clients: make(map[uuid.UUID][]*client),
+		sendQueueSize: sendQueueSize,
+		clients:       make(map[uuid.UUID][]*client),
 	}
 }
 
 // Add stores the connection by user ID and returns its client.
 // A user may have several active connections; every one of them receives events.
+// When the hub is already closed, Add closes the connection and returns nil.
 func (h *Hub) Add(userID uuid.UUID, conn *websocket.Conn) *client {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	client := &client{
 		conn:   conn,
-		send:   make(chan []byte, sendQueueSize),
+		send:   make(chan []byte, h.sendQueueSize),
 		ctx:    ctx,
 		cancel: cancel,
 	}
 
 	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.closed {
+		cancel()
+		_ = conn.Close()
+
+		return nil
+	}
+
 	h.clients[userID] = append(h.clients[userID], client)
-	h.mu.Unlock()
 
 	return client
 }
@@ -97,9 +106,11 @@ func (h *Hub) Remove(userID uuid.UUID, c *client) {
 	c.stop()
 }
 
-// Close closes all active client connections.
+// Close closes all active client connections and rejects new ones.
 func (h *Hub) Close() {
 	h.mu.Lock()
+
+	h.closed = true
 
 	clients := make([]*client, 0, len(h.clients))
 	for userID, userClients := range h.clients {
@@ -118,8 +129,8 @@ func (h *Hub) Close() {
 // Send queues the event for every active connection of the event's user.
 // It returns domain.ErrClientNotConnected when the user is offline.
 // A client that does not keep up with the event stream is disconnected so that
-// it can reconnect with an empty queue; the disconnection is reported to the entry.
-func (h *Hub) Send(entry *logrus.Entry, event domain.LLMEvent) error {
+// it can reconnect with an empty queue.
+func (h *Hub) Send(event domain.LLMEvent) error {
 	h.mu.RLock()
 	clients := append([]*client(nil), h.clients[event.UserID]...)
 	h.mu.RUnlock()
@@ -144,7 +155,10 @@ func (h *Hub) Send(entry *logrus.Entry, event domain.LLMEvent) error {
 		case c.send <- payload:
 		default:
 			h.Remove(event.UserID, c)
-			entry.Info("disconnecting slow websocket client")
+			logrus.WithFields(logrus.Fields{
+				"user_id": event.UserID,
+				"chat_id": event.ChatID,
+			}).Info("disconnecting slow websocket client")
 		}
 	}
 

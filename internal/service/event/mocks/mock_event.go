@@ -10,51 +10,11 @@
 package mock_event
 
 import (
-	context "context"
 	reflect "reflect"
 
 	domain "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
-	logrus "github.com/sirupsen/logrus"
 	gomock "go.uber.org/mock/gomock"
 )
-
-// MockSubscriber is a mock of Subscriber interface.
-type MockSubscriber struct {
-	ctrl     *gomock.Controller
-	recorder *MockSubscriberMockRecorder
-	isgomock struct{}
-}
-
-// MockSubscriberMockRecorder is the mock recorder for MockSubscriber.
-type MockSubscriberMockRecorder struct {
-	mock *MockSubscriber
-}
-
-// NewMockSubscriber creates a new mock instance.
-func NewMockSubscriber(ctrl *gomock.Controller) *MockSubscriber {
-	mock := &MockSubscriber{ctrl: ctrl}
-	mock.recorder = &MockSubscriberMockRecorder{mock}
-	return mock
-}
-
-// EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockSubscriber) EXPECT() *MockSubscriberMockRecorder {
-	return m.recorder
-}
-
-// Subscribe mocks base method.
-func (m *MockSubscriber) Subscribe(ctx context.Context) <-chan domain.LLMEvent {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Subscribe", ctx)
-	ret0, _ := ret[0].(<-chan domain.LLMEvent)
-	return ret0
-}
-
-// Subscribe indicates an expected call of Subscribe.
-func (mr *MockSubscriberMockRecorder) Subscribe(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Subscribe", reflect.TypeOf((*MockSubscriber)(nil).Subscribe), ctx)
-}
 
 // MockSender is a mock of Sender interface.
 type MockSender struct {
@@ -81,15 +41,15 @@ func (m *MockSender) EXPECT() *MockSenderMockRecorder {
 }
 
 // Send mocks base method.
-func (m *MockSender) Send(entry *logrus.Entry, event domain.LLMEvent) error {
+func (m *MockSender) Send(event domain.LLMEvent) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Send", entry, event)
+	ret := m.ctrl.Call(m, "Send", event)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Send indicates an expected call of Send.
-func (mr *MockSenderMockRecorder) Send(entry, event any) *gomock.Call {
+func (mr *MockSenderMockRecorder) Send(event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Send", reflect.TypeOf((*MockSender)(nil).Send), entry, event)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Send", reflect.TypeOf((*MockSender)(nil).Send), event)
 }

@@ -38,6 +38,7 @@ type WSConfig struct {
 	ReadBufferSize  int           `yaml:"read_buffer_size" env-default:"1024" validate:"gt=0"`
 	WriteBufferSize int           `yaml:"write_buffer_size" env-default:"1024" validate:"gt=0"`
 	MaxMessageSize  int64         `yaml:"max_message_size" env-default:"4096" validate:"gt=0"`
+	SendQueueSize   int           `yaml:"send_queue_size" env-default:"64" validate:"gt=0"`
 }
 
 // LoggerConfig represents the logging configuration.
@@ -109,6 +110,9 @@ type RedisConfig struct {
 	DialTimeout  time.Duration `yaml:"dial_timeout" env-default:"5s" validate:"gt=0"`
 	ReadTimeout  time.Duration `yaml:"read_timeout" env-default:"3s" validate:"gt=0"`
 	WriteTimeout time.Duration `yaml:"write_timeout" env-default:"3s" validate:"gt=0"`
+
+	// ReconnectDelay is the pause between subscription attempts.
+	ReconnectDelay time.Duration `yaml:"reconnect_delay" env-default:"1s" validate:"gt=0"`
 }
 
 // Addr returns the Redis host:port address.
