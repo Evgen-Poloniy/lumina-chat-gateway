@@ -118,6 +118,10 @@ func (h *Handler) Upgrade(c *gin.Context) {
 	userEntry := entry.WithField("user_id", userID.String())
 
 	client := h.hub.Add(userID, conn)
+	if client == nil {
+		logWarn(userEntry, "websocket hub is closed")
+		return
+	}
 
 	defer h.hub.Remove(userID, client)
 

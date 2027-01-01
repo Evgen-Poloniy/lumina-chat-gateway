@@ -22,6 +22,7 @@ ws:
   read_buffer_size: 1024
   write_buffer_size: 1024
   max_message_size: 4096
+  send_queue_size: 64
 
 auth:
   jwks_url: "http://casdoor:8000/.well-known/jwks.json"
@@ -46,6 +47,7 @@ redis:
   dial_timeout: 5s
   read_timeout: 3s
   write_timeout: 3s
+  reconnect_delay: 1s
 
 kafka:
   topic: "llm.requests"

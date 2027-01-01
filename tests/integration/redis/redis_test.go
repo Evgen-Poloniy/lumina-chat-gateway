@@ -11,15 +11,23 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
+	goredis "github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
 	redistest "github.com/testcontainers/testcontainers-go/modules/redis"
 
 	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/config"
-	redisrepo "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/repository/redis"
+	"github.com/Evgen-Poloniy/lumina-chat-gateway/internal/domain"
+	redisrepo "github.com/Evgen-Poloniy/lumina-chat-gateway/internal/transport/redis"
 )
 
-var testClient *redis.Client
+var testRedisConfig *config.RedisConfig
+
+// handlerFunc adapts a function to the Redis event handler interface.
+type handlerFunc func(event domain.LLMEvent) error
+
+func (f handlerFunc) HandleEvent(event domain.LLMEvent) error {
+	return f(event)
+}
 
 func TestMain(m *testing.M) {
 	ctx := context.Background()
@@ -47,23 +55,17 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	testClient, err = redisrepo.NewClient(ctx, &config.RedisConfig{
-		Host:         host,
-		Port:         port,
-		DialTimeout:  5 * time.Second,
-		ReadTimeout:  3 * time.Second,
-		WriteTimeout: 3 * time.Second,
-	})
-	if err != nil {
-		terminate(ctx, container)
-		fmt.Fprintf(os.Stderr, "connect to redis: %v\n", err)
-
-		os.Exit(1)
+	testRedisConfig = &config.RedisConfig{
+		Host:           host,
+		Port:           port,
+		DialTimeout:    5 * time.Second,
+		ReadTimeout:    3 * time.Second,
+		WriteTimeout:   3 * time.Second,
+		ReconnectDelay: time.Second,
 	}
 
 	code := m.Run()
 
-	_ = testClient.Close()
 	terminate(ctx, container)
 
 	os.Exit(code)
@@ -75,14 +77,44 @@ func terminate(ctx context.Context, container testcontainers.Container) {
 	}
 }
 
-func TestSubscriberReceivesEvent(t *testing.T) {
+func TestTransportReceivesEvent(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	channel := "events-test-" + uuid.NewString()
+	cfg := *testRedisConfig
+	cfg.Channel = "events-test-" + uuid.NewString()
 
-	subscriber := redisrepo.NewSubscriber(testClient, channel)
-	events := subscriber.Subscribe(ctx)
+	events := make(chan domain.LLMEvent, 1)
+
+	redisConsumer, err := redisrepo.NewConsumer(ctx, &cfg, handlerFunc(func(event domain.LLMEvent) error {
+		events <- event
+
+		return nil
+	}))
+	if err != nil {
+		t.Fatalf("create redis transport: %v", err)
+	}
+
+	runDone := make(chan struct{})
+
+	go func() {
+		defer close(runDone)
+
+		_ = redisConsumer.Run(ctx)
+	}()
+
+	defer func() {
+		cancel()
+		<-runDone
+
+		_ = redisConsumer.Close()
+	}()
+
+	publisher := goredis.NewClient(&goredis.Options{Addr: cfg.Addr()})
+
+	defer func() {
+		_ = publisher.Close()
+	}()
 
 	userID := uuid.New()
 	chatID := uuid.New()
@@ -97,16 +129,12 @@ func TestSubscriberReceivesEvent(t *testing.T) {
 	defer ticker.Stop()
 
 	for {
-		if err := testClient.Publish(ctx, channel, payload).Err(); err != nil {
+		if err := publisher.Publish(ctx, cfg.Channel, payload).Err(); err != nil {
 			t.Fatalf("publish event: %v", err)
 		}
 
 		select {
-		case event, ok := <-events:
-			if !ok {
-				t.Fatal("subscription channel closed")
-			}
-
+		case event := <-events:
 			if event.UserID != userID || event.ChatID != chatID || event.Token != "hello" {
 				t.Errorf("got event %+v, want user %v, chat %v, token %q", event, userID, chatID, "hello")
 			}

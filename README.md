@@ -74,7 +74,7 @@ local self-signed certificate.
 |------------|-----------------------------------------------------------------|
 | `server`   | Host, port, timeouts, limits, TLS certificate and key files     |
 | `logger`   | Log level and format (`json` or `text`)                         |
-| `ws`       | WebSocket auth/write timeouts, ping interval, pong timeout, buffer sizes, and max incoming message size |
+| `ws`       | WebSocket auth/write timeouts, ping interval, pong timeout, buffer sizes, max incoming message size, and per-client send queue size |
 | `cors`     | Allowed origins, methods, headers, credentials, and max age     |
 | `auth`     | JWKS URL, allowed signing algorithms, and JWKS refresh intervals |
 | `llm`      | `chat_name_max_length` — chat name limit in runes (default 30)  |

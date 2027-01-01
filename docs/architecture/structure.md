@@ -29,12 +29,12 @@ lumina-chat-gateway/
 │   │   │   ├── swagger/            # OpenAPI spec and Swagger UI routes
 │   │   │   ├── v1/                 # versioned REST API
 │   │   │   └── router.go           # router assembly
+│   │   ├── redis/                  # Redis transport consumer and client
 │   │   └── ws/
 │   │       └── v1/                 # WebSocket handler and client hub
 │   └── repository/                 # repository (driven adapters)
 │       ├── kafka/                  # Kafka request-event producer
-│       ├── postgres/               # PostgreSQL chat and message repository
-│       └── redis/                  # Redis Pub/Sub event subscriber
+│       └── postgres/               # PostgreSQL chat and message repository
 ├── docs/                           # documentation
 │   ├── api/                        # generated OpenAPI docs (swag)
 │   └── architecture/

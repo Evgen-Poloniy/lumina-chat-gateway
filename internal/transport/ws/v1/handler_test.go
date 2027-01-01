@@ -67,7 +67,7 @@ func newTestWSServer(t *testing.T, cfg *config.WSConfig) (*Hub, string, *rsa.Pri
 		t.Fatalf("generate RSA key: %v", err)
 	}
 
-	hub := NewHub()
+	hub := NewHub(64)
 	handler := NewHandler(
 		hub,
 		cfg,
@@ -167,7 +167,7 @@ func TestHandlerKeepsAliveWithPingPong(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 
 	event := domain.LLMEvent{UserID: userID, ChatID: uuid.New(), Token: "token"}
-	if err := hub.Send(testEntry(t), event); err != nil {
+	if err := hub.Send(event); err != nil {
 		t.Fatalf("send event: %v", err)
 	}
 
